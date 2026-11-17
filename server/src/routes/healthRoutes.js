@@ -1,9 +1,18 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import { connectDB } from '../config/db.js';
 
 const router = Router();
 
-router.get('/health', (req, res) => {
+router.get('/health', async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    try {
+      await connectDB();
+    } catch (err) {
+      console.warn('[Health Check DB Notice]', err.message);
+    }
+  }
+
   const dbStatus = mongoose.connection.readyState;
   const statusMap = {
     0: 'disconnected',
