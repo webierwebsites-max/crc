@@ -75,10 +75,18 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(morgan('dev'));
 
 // Static serving for uploaded and optimized media with browser caching headers
-const uploadsDir = path.resolve(__dirname, '../../client/public/uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+const uploadsDir = process.env.VERCEL
+  ? path.join('/tmp', 'uploads')
+  : path.resolve(__dirname, '../../client/public/uploads');
+
+try {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+} catch (fsErr) {
+  console.warn('[Storage Notice] Using ephemeral serverless storage in Vercel environment.');
 }
+
 app.use(
   '/uploads',
   express.static(uploadsDir, {

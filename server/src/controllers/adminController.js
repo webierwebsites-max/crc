@@ -13,10 +13,16 @@ import { inMemoryInquiries, inMemoryEstimates, inMemoryBookings } from '../data/
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const UPLOADS_DIR = path.resolve(__dirname, '../../../client/public/uploads');
+const UPLOADS_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'uploads')
+  : path.resolve(__dirname, '../../../client/public/uploads');
 
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+try {
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+} catch (fsErr) {
+  console.warn('[Storage Notice] Using ephemeral serverless storage in Vercel environment.');
 }
 
 // Helper to dynamically get configured Cloudinary client (for persistent cloud media on Vercel)
