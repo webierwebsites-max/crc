@@ -30,6 +30,9 @@ import {
   Home as HomeIcon,
   Info,
   Award,
+  Eye,
+  EyeOff,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   adminLoginApi,
@@ -56,6 +59,7 @@ import {
 } from '../services/adminApi';
 import { useCms } from '../context/CmsContext';
 import { ImageDropzone } from '../components/ImageDropzone';
+import './Admin.css';
 
 export const Admin: React.FC = () => {
   const { refreshCms } = useCms();
@@ -67,10 +71,11 @@ export const Admin: React.FC = () => {
   const [loginPassword, setLoginPassword] = useState<string>('crc2026!admin');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
 
-  // Active navigation tab
+  // Active navigation tab (Landing on Performance Overview by default)
   type AdminTab = 'inquiries' | 'bookings' | 'estimates' | 'cms' | 'media' | 'overview';
-  const [activeTab, setActiveTab] = useState<AdminTab>('inquiries');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   // CMS Sub-tab
   type CmsSubTab = 'home' | 'equipment' | 'estimator' | 'partnerships' | 'about' | 'values' | 'contact' | 'faqs';
@@ -285,70 +290,105 @@ export const Admin: React.FC = () => {
   };
 
   // =========================================================================
-  // VIEW: LOGIN SCREEN (if not authenticated)
+  // VIEW: LOGIN SCREEN (if not authenticated) - Sleek Minimal Industrial
   // =========================================================================
   if (!token) {
     return (
       <div className="admin-login-wrapper">
-        <div className="admin-login-box">
-          <div className="admin-login-header">
-            <div className="admin-brand-badge">CRC</div>
-            <h2>Coast Road Capital</h2>
-            <p>Admin Portal &bull; Commercial Operations &amp; CMS</p>
-          </div>
-
-          {loginError && (
-            <div className="admin-login-error">
-              <AlertCircle size={16} />
-              <span>{loginError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleLogin} className="admin-login-form">
-            <div className="admin-form-group">
-              <label>Administrator Email</label>
-              <input
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@coastroadcapital.com"
+        <div className="admin-login-container">
+          <div className="admin-login-card">
+            {/* Header / Brand */}
+            <div className="admin-login-header">
+              <img
+                src="/images/branding/crc-logo-white.webp"
+                alt="Coast Road Capital"
+                className="admin-login-logo"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = 'none';
+                }}
               />
+              <h2>Admin Console</h2>
+              <p>Sign in to manage freight fleet, rates &amp; inquiries</p>
             </div>
 
-            <div className="admin-form-group">
-              <label>Secure Passkey / Password</label>
-              <input
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••••••"
-              />
-            </div>
-
-            <button type="submit" disabled={isLoggingIn} className="admin-btn-login">
-              {isLoggingIn ? 'Signing In...' : 'Sign In to Portal'}
-            </button>
-
-            <div className="admin-demo-shortcut">
-              <div className="demo-badge">Default Admin Credentials</div>
-              <div className="demo-creds">
-                <span>Email: <code>admin@coastroadcapital.com</code></span>
-                <span>Pass: <code>crc2026!admin</code></span>
+            {/* Error Message */}
+            {loginError && (
+              <div className="admin-login-error">
+                <AlertCircle size={15} />
+                <span>{loginError}</span>
               </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleLogin} className="admin-login-form">
+              <div className="admin-form-group">
+                <label>Email Address</label>
+                <input
+                  type="email"
+                  required
+                  autoFocus
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="admin@coastroadcapital.com"
+                  autoComplete="email"
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label>Password</label>
+                <div className="password-input-wrap">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    className="btn-toggle-password"
+                    onClick={() => setShowPassword(!showPassword)}
+                    tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" disabled={isLoggingIn} className="admin-btn-login">
+                {isLoggingIn ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <RefreshCw size={15} className="spin-animate" /> Signing In...
+                  </span>
+                ) : (
+                  'Sign In'
+                )}
+              </button>
+            </form>
+
+            {/* Quick autofill helper */}
+            <div className="admin-login-footer">
               <button
                 type="button"
-                className="btn-fill-demo"
+                className="btn-quick-fill"
                 onClick={() => {
                   setLoginEmail('admin@coastroadcapital.com');
                   setLoginPassword('crc2026!admin');
                 }}
               >
-                Auto-fill credentials
+                Auto-fill default credentials
               </button>
             </div>
-          </form>
+          </div>
+
+          {/* Back to site link */}
+          <div className="admin-login-back">
+            <Link to="/">
+              <ArrowLeft size={14} /> Back to website
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -384,8 +424,23 @@ export const Admin: React.FC = () => {
         </div>
 
         <nav className="admin-nav-list">
-          {/* Group 1: Core Operations */}
-          <div className="nav-group-label">Commercial Operations</div>
+          {/* Group 1: Executive Overview */}
+          <div className="nav-group-label">Executive Overview</div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('overview');
+              setMobileMenuOpen(false);
+            }}
+            className={`admin-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
+          >
+            <LayoutDashboard size={17} />
+            <span className="nav-label">Performance Overview</span>
+          </button>
+
+          {/* Group 2: Commercial Inbound */}
+          <div className="nav-group-label">Commercial Inbound</div>
 
           <button
             type="button"
@@ -429,7 +484,7 @@ export const Admin: React.FC = () => {
             <span className="nav-label">Estimator Logs</span>
           </button>
 
-          {/* Group 2: Website CMS Studio */}
+          {/* Group 3: Website Content (CMS) */}
           <div className="nav-group-label">Website Content (CMS)</div>
 
           <button
@@ -454,21 +509,6 @@ export const Admin: React.FC = () => {
           >
             <ImageIcon size={17} />
             <span className="nav-label">Media Library</span>
-          </button>
-
-          {/* Group 3: Performance & Analytics */}
-          <div className="nav-group-label">Analytics &amp; System</div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('overview');
-              setMobileMenuOpen(false);
-            }}
-            className={`admin-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
-          >
-            <LayoutDashboard size={17} />
-            <span className="nav-label">Performance Overview</span>
           </button>
         </nav>
 
@@ -564,11 +604,19 @@ export const Admin: React.FC = () => {
           </div>
         </header>
 
-        {/* Global Save Success Notification */}
+        {/* Top Dropdown Notification Toast - Clean Minimal */}
         {cmsSaveSuccess && (
-          <div className="admin-alert-banner success">
-            <CheckCircle2 size={16} />
-            <span>Changes successfully published to the live website!</span>
+          <div className="admin-top-toast" role="alert">
+            <CheckCircle2 size={17} className="toast-icon" />
+            <span className="toast-text">Changes published successfully</span>
+            <button
+              type="button"
+              className="toast-close"
+              onClick={() => setCmsSaveSuccess(false)}
+              aria-label="Dismiss notification"
+            >
+              <X size={14} />
+            </button>
           </div>
         )}
 
@@ -3031,9 +3079,9 @@ export const Admin: React.FC = () => {
           {activeTab === 'media' && cmsData && (
             <div className="tab-container">
               {/* Direct Drag & Drop Auto-Compress Uploader */}
-              <div className="cms-card" style={{ background: 'linear-gradient(135deg, #171715 0%, #1F1F1D 100%)', border: '1px solid #333330' }}>
+              <div className="cms-card">
                 <div className="cms-card-header">
-                  <div className="cms-card-tag" style={{ background: '#AA2E1F', color: '#FFFFFF' }}>Instant Drag &amp; Drop</div>
+                  <div className="cms-card-tag">Instant Drag &amp; Drop</div>
                   <h3>Upload &amp; Auto-Compress Media Asset</h3>
                   <p>Drop any high-resolution JPG/PNG/WebP image here. The backend automatically compresses it to high-performance WebP and registers it in your library.</p>
                 </div>
@@ -3167,17 +3215,17 @@ export const Admin: React.FC = () => {
               ================================================================= */}
           {activeTab === 'overview' && (
             <div className="tab-container">
-              {/* 4 Metric Cards */}
+              {/* 3 Metric Cards */}
               <div className="kpi-grid">
                 <div className="kpi-card">
                   <div className="kpi-header">
                     <span className="kpi-label">Quote Requests</span>
                     <FileText size={18} className="kpi-icon red" />
                   </div>
-                  <div className="kpi-number">{stats?.summary.totalInquiries ?? inquiries.length}</div>
+                  <div className="kpi-number">{stats?.summary.totalInquiries ?? inquiries.length ?? 0}</div>
                   <div className="kpi-sub">
-                    <span className="kpi-badge red">{stats?.summary.newInquiries ?? 1} New</span>
-                    <span>{stats?.summary.reviewingInquiries ?? 1} in review</span>
+                    <span className="kpi-badge red">{stats?.summary.newInquiries ?? 0} New</span>
+                    <span>{stats?.summary.reviewingInquiries ?? 0} in review</span>
                   </div>
                 </div>
 
@@ -3186,10 +3234,10 @@ export const Admin: React.FC = () => {
                     <span className="kpi-label">Consultations</span>
                     <Calendar size={18} className="kpi-icon amber" />
                   </div>
-                  <div className="kpi-number">{stats?.summary.totalBookings ?? bookings.length}</div>
+                  <div className="kpi-number">{stats?.summary.totalBookings ?? bookings.length ?? 0}</div>
                   <div className="kpi-sub">
-                    <span className="kpi-badge amber">{stats?.summary.pendingBookings ?? 1} Pending</span>
-                    <span>Scheduled shipper reviews</span>
+                    <span className="kpi-badge amber">{stats?.summary.pendingBookings ?? 0} Pending</span>
+                    <span>Scheduled reviews</span>
                   </div>
                 </div>
 
@@ -3198,23 +3246,10 @@ export const Admin: React.FC = () => {
                     <span className="kpi-label">Estimator Runs</span>
                     <Calculator size={18} className="kpi-icon green" />
                   </div>
-                  <div className="kpi-number">{stats?.summary.totalEstimates ?? estimates.length}</div>
+                  <div className="kpi-number">{stats?.summary.totalEstimates ?? estimates.length ?? 0}</div>
                   <div className="kpi-sub">
-                    <span className="kpi-badge green">{stats?.summary.totalEstimatedCars ?? 55} Total Cars</span>
+                    <span className="kpi-badge green">{stats?.summary.totalEstimatedCars ?? 0} Total Cars</span>
                     <span>Indicative pricing runs</span>
-                  </div>
-                </div>
-
-                <div className="kpi-card">
-                  <div className="kpi-header">
-                    <span className="kpi-label">Data Persistence</span>
-                    <Layers size={18} className="kpi-icon slate" />
-                  </div>
-                  <div className="kpi-number status-ok">
-                    {stats?.databaseConnected ? 'MongoDB Online' : 'Memory Resilient'}
-                  </div>
-                  <div className="kpi-sub">
-                    <span>All inquiries and CMS edits persist seamlessly</span>
                   </div>
                 </div>
               </div>
@@ -3226,31 +3261,54 @@ export const Admin: React.FC = () => {
                     <h3>Equipment Class Sourcing Demand</h3>
                     <p>Breakdown of equipment requests submitted by commercial shippers.</p>
                   </div>
-                  <div className="demand-bars-list">
-                    {[
-                      { name: 'Boxcars', count: stats?.categoryDemand?.['Boxcars'] ?? 1, pct: 33 },
-                      { name: 'Open-Top Hoppers', count: stats?.categoryDemand?.['Open-Top Hoppers'] ?? 1, pct: 33 },
-                      { name: 'Tank Cars', count: stats?.categoryDemand?.['Tank Cars'] ?? 1, pct: 34 },
-                      { name: 'Covered Hoppers', count: stats?.categoryDemand?.['Covered Hoppers'] ?? 0, pct: 0 },
-                      { name: 'Centerbeams', count: stats?.categoryDemand?.['Centerbeams'] ?? 0, pct: 0 },
-                    ].map((cat, i) => (
-                      <div key={i} className="demand-bar-item">
-                        <div className="demand-info">
-                          <span>{cat.name}</span>
-                          <strong>{cat.count} requests</strong>
-                        </div>
-                        <div className="bar-track">
-                          <div
-                            className="bar-fill"
-                            style={{
-                              width: `${Math.max(8, cat.pct)}%`,
-                              backgroundColor: i === 0 ? '#AA2E1F' : '#334155',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+
+                  {((stats?.summary.totalInquiries ?? inquiries.length ?? 0) === 0) ? (
+                    <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: '#94A3B8' }}>
+                      <Train size={32} style={{ color: '#475569', margin: '0 auto 0.75rem auto', display: 'block' }} />
+                      <p style={{ margin: '0 0 0.35rem 0', fontSize: '0.88rem', fontWeight: 600, color: '#CBD5E1' }}>
+                        No equipment requests received yet
+                      </p>
+                      <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                        Inbound quote requests from the public website will populate demand distribution in real time.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="demand-bars-list">
+                      {(() => {
+                        const total = stats?.summary.totalInquiries || inquiries.length || 1;
+                        const categories = [
+                          'Boxcars',
+                          'Covered Hoppers',
+                          'Open-Top Hoppers',
+                          'Gondolas',
+                          'Centerbeams',
+                          'Bulkhead Flatcars',
+                          'Tank Cars',
+                        ];
+                        return categories.map((name, i) => {
+                          const count = stats?.categoryDemand?.[name] || 0;
+                          const pct = Math.round((count / total) * 100);
+                          return (
+                            <div key={i} className="demand-bar-item">
+                              <div className="demand-info">
+                                <span>{name}</span>
+                                <strong>{count} {count === 1 ? 'request' : 'requests'} ({pct}%)</strong>
+                              </div>
+                              <div className="bar-track">
+                                <div
+                                  className="bar-fill"
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: pct > 0 ? '#AA2E1F' : '#334155',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  )}
                 </div>
 
                 <div className="cms-card">
@@ -3285,1887 +3343,6 @@ export const Admin: React.FC = () => {
           )}
         </main>
       </div>
-
-      {/* =====================================================================
-          MODERN ADMIN STYLING
-          ===================================================================== */}
-      <style>{`
-        /* Base Admin Layout */
-        .admin-layout {
-          display: flex;
-          min-height: 100vh;
-          background-color: #F8FAFC;
-          font-family: var(--font-body, system-ui, sans-serif);
-          color: #0F172A;
-        }
-
-        /* Sidebar Styling */
-        .admin-sidebar {
-          width: 260px;
-          background-color: #0A0A09;
-          color: #EDE6D4;
-          display: flex;
-          flex-direction: column;
-          border-right: 1px solid #1E293B;
-          position: sticky;
-          top: 0;
-          height: 100vh;
-          overflow-y: auto;
-          flex-shrink: 0;
-          z-index: 50;
-          transition: transform 200ms ease;
-        }
-
-        .admin-sidebar-header {
-          padding: 1.25rem 1.25rem 1rem 1.25rem;
-          border-bottom: 1px solid #1E293B;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .admin-sidebar-logo {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .admin-brand-badge {
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          font-weight: 900;
-          font-size: 0.95rem;
-          padding: 3px 8px;
-          border-radius: 4px;
-          letter-spacing: 0.05em;
-        }
-
-        .sidebar-brand-name {
-          font-weight: 800;
-          font-size: 0.95rem;
-          color: #FFFFFF;
-          line-height: 1.2;
-        }
-
-        .sidebar-brand-sub {
-          font-size: 0.70rem;
-          color: #94A3B8;
-        }
-
-        .mobile-close-btn {
-          display: none;
-          background: none;
-          border: none;
-          color: #94A3B8;
-          cursor: pointer;
-        }
-
-        .admin-nav-list {
-          padding: 1rem 0.75rem;
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-        }
-
-        .nav-group-label {
-          font-size: 0.68rem;
-          font-weight: 800;
-          color: #64748B;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-          padding: 0.85rem 0.5rem 0.35rem 0.5rem;
-        }
-
-        .admin-nav-item {
-          display: flex;
-          align-items: center;
-          gap: 0.65rem;
-          padding: 0.60rem 0.75rem;
-          border-radius: 6px;
-          font-size: 0.84rem;
-          font-weight: 600;
-          color: #94A3B8;
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          width: 100%;
-          text-align: left;
-          transition: all 140ms ease;
-        }
-
-        .admin-nav-item:hover {
-          background-color: rgba(255, 255, 255, 0.06);
-          color: #FFFFFF;
-        }
-
-        .admin-nav-item.active {
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          font-weight: 700;
-        }
-
-        .nav-label {
-          flex: 1;
-        }
-
-        .nav-badge-pill {
-          font-size: 0.70rem;
-          font-weight: 800;
-          background-color: rgba(255, 255, 255, 0.2);
-          color: #FFFFFF;
-          padding: 1px 6px;
-          border-radius: 10px;
-        }
-
-        .nav-badge-pill.warning {
-          background-color: #D97706;
-          color: #FFFFFF;
-        }
-
-        .admin-sidebar-footer {
-          padding: 1rem 1.25rem;
-          border-top: 1px solid #1E293B;
-          background-color: rgba(0, 0, 0, 0.3);
-        }
-
-        .admin-user-profile {
-          display: flex;
-          align-items: center;
-          gap: 0.65rem;
-          margin-bottom: 0.85rem;
-        }
-
-        .user-avatar {
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          font-weight: 800;
-          font-size: 0.82rem;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .user-info {
-          overflow: hidden;
-        }
-
-        .user-name {
-          display: block;
-          font-size: 0.82rem;
-          font-weight: 700;
-          color: #FFFFFF;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        .user-role {
-          display: block;
-          font-size: 0.70rem;
-          color: #94A3B8;
-        }
-
-        .sidebar-action-row {
-          display: flex;
-          gap: 0.5rem;
-        }
-
-        .btn-sidebar-link,
-        .btn-sidebar-logout {
-          flex: 1;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          font-size: 0.75rem;
-          font-weight: 600;
-          padding: 0.4rem 0.5rem;
-          border-radius: 4px;
-          text-decoration: none;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .btn-sidebar-link {
-          background-color: rgba(255, 255, 255, 0.08);
-          color: #CBD5E1;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-        }
-
-        .btn-sidebar-link:hover {
-          background-color: rgba(255, 255, 255, 0.16);
-          color: #FFFFFF;
-        }
-
-        .btn-sidebar-logout {
-          background-color: transparent;
-          color: #F87171;
-          border: 1px solid rgba(248, 113, 113, 0.25);
-        }
-
-        .btn-sidebar-logout:hover {
-          background-color: rgba(248, 113, 113, 0.15);
-        }
-
-        /* Workspace Styling */
-        .admin-workspace {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          min-width: 0;
-        }
-
-        .workspace-header {
-          background-color: #FFFFFF;
-          border-bottom: 1px solid #E2E8F0;
-          padding: 1.15rem 1.75rem;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 1rem;
-          position: sticky;
-          top: 0;
-          z-index: 40;
-        }
-
-        .header-left {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-        }
-
-        .mobile-hamburger {
-          display: none;
-          background: none;
-          border: 1px solid #CBD5E1;
-          border-radius: 4px;
-          padding: 0.4rem;
-          cursor: pointer;
-          color: #0A0A09;
-        }
-
-        .header-title {
-          font-size: 1.25rem;
-          font-weight: 800;
-          color: #0A0A09;
-          margin: 0 0 2px 0;
-        }
-
-        .header-sub {
-          font-size: 0.78rem;
-          color: #64748B;
-        }
-
-        .header-right {
-          display: flex;
-          align-items: center;
-          gap: 0.65rem;
-        }
-
-        .btn-save-cms {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 5px;
-          padding: 0.55rem 1.15rem;
-          font-size: 0.85rem;
-          font-weight: 700;
-          cursor: pointer;
-          box-shadow: 0 2px 8px rgba(170, 46, 31, 0.25);
-          transition: background-color 150ms ease;
-        }
-
-        .btn-save-cms:hover {
-          background-color: #8C2417;
-        }
-
-        .btn-refresh,
-        .btn-visit-site {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.4rem;
-          background-color: #F8FAFC;
-          border: 1px solid #CBD5E1;
-          border-radius: 5px;
-          padding: 0.52rem 0.85rem;
-          font-size: 0.80rem;
-          font-weight: 600;
-          color: #334155;
-          text-decoration: none;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .btn-refresh:hover,
-        .btn-visit-site:hover {
-          background-color: #FFFFFF;
-          border-color: #94A3B8;
-          color: #0A0A09;
-        }
-
-        .admin-alert-banner {
-          margin: 1.25rem 1.75rem 0 1.75rem;
-          padding: 0.85rem 1.15rem;
-          border-radius: 6px;
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 0.86rem;
-          font-weight: 600;
-        }
-
-        .admin-alert-banner.success {
-          background-color: #ECFDF5;
-          border: 1px solid #A7F3D0;
-          color: #065F46;
-        }
-
-        .workspace-main {
-          padding: 1.75rem;
-          flex: 1;
-        }
-
-        .tab-container {
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-          max-width: 1300px;
-          margin: 0 auto;
-        }
-
-        /* Filter bar */
-        .inquiry-filter-card {
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 0.85rem 1rem;
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          justify-content: space-between;
-          gap: 0.75rem;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        }
-
-        .search-input-wrap {
-          position: relative;
-          flex: 1;
-          min-width: 250px;
-          display: flex;
-          align-items: center;
-        }
-
-        .search-input-wrap svg {
-          position: absolute;
-          left: 10px;
-          color: #64748B;
-        }
-
-        .search-input-wrap input {
-          width: 100%;
-          padding: 0.50rem 2rem 0.50rem 2.1rem;
-          font-size: 0.84rem;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          outline: none;
-          box-sizing: border-box;
-          transition: border-color 140ms ease;
-        }
-
-        .search-input-wrap input:focus {
-          border-color: #AA2E1F;
-        }
-
-        .clear-search {
-          position: absolute;
-          right: 8px;
-          background: none;
-          border: none;
-          color: #94A3B8;
-          cursor: pointer;
-        }
-
-        .filter-pill-row {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 0.4rem;
-        }
-
-        .filter-pill {
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          color: #475569;
-          font-size: 0.78rem;
-          font-weight: 600;
-          padding: 0.40rem 0.75rem;
-          border-radius: 6px;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .filter-pill:hover {
-          background-color: #FFFFFF;
-          border-color: #CBD5E1;
-          color: #0A0A09;
-        }
-
-        .filter-pill.active {
-          background-color: #AA2E1F;
-          border-color: #AA2E1F;
-          color: #FFFFFF;
-        }
-
-        .btn-export-csv {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          background-color: #FFFFFF;
-          border: 1px solid #CBD5E1;
-          color: #334155;
-          font-size: 0.78rem;
-          font-weight: 600;
-          padding: 0.40rem 0.75rem;
-          border-radius: 6px;
-          text-decoration: none;
-          transition: all 140ms ease;
-          margin-left: 0.35rem;
-        }
-
-        .btn-export-csv:hover {
-          border-color: #94A3B8;
-          color: #0A0A09;
-        }
-
-        /* Table Card */
-        .admin-card-table {
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          overflow: hidden;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-        }
-
-        .table-responsive {
-          overflow-x: auto;
-        }
-
-        .admin-table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: 0.86rem;
-          text-align: left;
-        }
-
-        .admin-table thead {
-          background-color: #F8FAFC;
-          border-bottom: 1px solid #E2E8F0;
-        }
-
-        .admin-table th {
-          padding: 0.85rem 1.15rem;
-          font-size: 0.72rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-          color: #64748B;
-          white-space: nowrap;
-        }
-
-        .admin-table tbody tr {
-          border-bottom: 1px solid #F1F5F9;
-          transition: background-color 140ms ease;
-        }
-
-        .admin-table tbody tr:hover {
-          background-color: #F8FAFC;
-        }
-
-        .clickable-row {
-          cursor: pointer;
-        }
-
-        .admin-table td {
-          padding: 0.90rem 1.15rem;
-          vertical-align: middle;
-        }
-
-        .table-company {
-          font-weight: 700;
-          color: #0A0A09;
-          font-size: 0.90rem;
-        }
-
-        .table-bold {
-          font-weight: 600;
-          color: #1E293B;
-        }
-
-        .table-bold.highlight {
-          color: #AA2E1F;
-        }
-
-        .table-sub {
-          font-size: 0.76rem;
-          color: #64748B;
-          margin-top: 1px;
-        }
-
-        .car-count-badge {
-          font-size: 0.75rem;
-          font-weight: 700;
-          background-color: #F1F5F9;
-          color: #334155;
-          padding: 2px 7px;
-          border-radius: 4px;
-        }
-
-        .table-timing {
-          font-size: 0.80rem;
-          color: #475569;
-        }
-
-        .table-date {
-          font-size: 0.78rem;
-          color: #64748B;
-          white-space: nowrap;
-        }
-
-        .table-notes {
-          font-size: 0.78rem;
-          color: #64748B;
-          max-width: 200px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .ref-code {
-          font-family: monospace;
-          font-size: 0.80rem;
-          background-color: #F1F5F9;
-          padding: 2px 6px;
-          border-radius: 4px;
-          color: #0A0A09;
-        }
-
-        .btn-view-row {
-          background-color: #F8FAFC;
-          border: 1px solid #CBD5E1;
-          color: #334155;
-          font-size: 0.76rem;
-          font-weight: 600;
-          padding: 0.35rem 0.65rem;
-          border-radius: 4px;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .btn-view-row:hover {
-          background-color: #FFFFFF;
-          border-color: #AA2E1F;
-          color: #AA2E1F;
-        }
-
-        .btn-action-inline {
-          display: inline-flex;
-          gap: 0.4rem;
-        }
-
-        .btn-action-confirm {
-          background-color: #059669;
-          color: #FFFFFF;
-          border: none;
-          font-size: 0.74rem;
-          font-weight: 700;
-          padding: 0.3rem 0.6rem;
-          border-radius: 4px;
-          cursor: pointer;
-        }
-
-        .btn-action-complete {
-          background-color: #0F172A;
-          color: #FFFFFF;
-          border: none;
-          font-size: 0.74rem;
-          font-weight: 700;
-          padding: 0.3rem 0.6rem;
-          border-radius: 4px;
-          cursor: pointer;
-        }
-
-        /* Status Badges */
-        .status-badge {
-          display: inline-block;
-          font-size: 0.70rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-          padding: 2px 7px;
-          border-radius: 4px;
-        }
-
-        .status-badge.new {
-          background-color: #FEE2E2;
-          color: #991B1B;
-        }
-
-        .status-badge.reviewing,
-        .status-badge.pending {
-          background-color: #FEF3C7;
-          color: #92400E;
-        }
-
-        .status-badge.contacted,
-        .status-badge.confirmed {
-          background-color: #ECFDF5;
-          color: #065F46;
-        }
-
-        .status-badge.closed,
-        .status-badge.completed {
-          background-color: #F1F5F9;
-          color: #475569;
-        }
-
-        /* Empty State */
-        .empty-state {
-          padding: 3.5rem 1.5rem;
-          text-align: center;
-          color: #64748B;
-        }
-
-        .empty-state svg {
-          color: #CBD5E1;
-          margin-bottom: 0.75rem;
-        }
-
-        .empty-state h4 {
-          font-size: 1.05rem;
-          font-weight: 700;
-          color: #0A0A09;
-          margin: 0 0 0.35rem 0;
-        }
-
-        .empty-state p {
-          font-size: 0.85rem;
-          margin: 0;
-        }
-
-        /* Modal & Drawer */
-        .modal-backdrop {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background-color: rgba(10, 10, 9, 0.65);
-          backdrop-filter: blur(2px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 1.5rem;
-          z-index: 100;
-        }
-
-        .inquiry-drawer-card {
-          background-color: #FFFFFF;
-          border-radius: 12px;
-          max-width: 650px;
-          width: 100%;
-          max-height: 90vh;
-          overflow-y: auto;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-          display: flex;
-          flex-direction: column;
-        }
-
-        .drawer-header {
-          padding: 1.5rem 1.75rem;
-          border-bottom: 1px solid #E2E8F0;
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-        }
-
-        .drawer-tag {
-          font-size: 0.70rem;
-          font-weight: 800;
-          text-transform: uppercase;
-          color: #AA2E1F;
-          letter-spacing: 0.05em;
-        }
-
-        .drawer-header h3 {
-          font-size: 1.35rem;
-          font-weight: 800;
-          color: #0A0A09;
-          margin: 0.25rem 0 0.5rem 0;
-        }
-
-        .drawer-contact-pills {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.5rem;
-        }
-
-        .contact-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          padding: 0.25rem 0.6rem;
-          border-radius: 4px;
-          font-size: 0.76rem;
-          color: #334155;
-          text-decoration: none;
-          font-weight: 600;
-        }
-
-        .contact-pill:hover {
-          border-color: #AA2E1F;
-          color: #AA2E1F;
-        }
-
-        .btn-close-drawer {
-          background: none;
-          border: none;
-          color: #94A3B8;
-          cursor: pointer;
-        }
-
-        .drawer-body {
-          padding: 1.5rem 1.75rem;
-          display: flex;
-          flex-direction: column;
-          gap: 1.25rem;
-        }
-
-        .spec-matrix-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 0.75rem;
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          padding: 1rem;
-        }
-
-        .spec-box-label {
-          font-size: 0.70rem;
-          color: #64748B;
-          display: block;
-        }
-
-        .spec-box-val {
-          font-size: 0.90rem;
-          color: #0A0A09;
-          display: block;
-          margin-top: 2px;
-        }
-
-        .spec-box-val.highlight {
-          color: #AA2E1F;
-        }
-
-        .drawer-section {
-          display: flex;
-          flex-direction: column;
-        }
-
-        .drawer-label {
-          font-size: 0.74rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          color: #334155;
-          letter-spacing: 0.04em;
-          margin-bottom: 0.45rem;
-        }
-
-        .shipper-notes-box {
-          background-color: #FAF9F7;
-          border: 1px solid #EADBCC;
-          border-radius: 6px;
-          padding: 0.85rem;
-          font-size: 0.86rem;
-          color: #0A0A09;
-          line-height: 1.6;
-        }
-
-        .status-button-group {
-          display: flex;
-          gap: 0.45rem;
-        }
-
-        .status-btn-opt {
-          flex: 1;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          padding: 0.50rem;
-          font-size: 0.78rem;
-          font-weight: 700;
-          text-transform: capitalize;
-          background-color: #FFFFFF;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .status-btn-opt.active {
-          border-color: #AA2E1F;
-          background-color: #FFF5F5;
-          color: #AA2E1F;
-        }
-
-        .internal-note-input {
-          width: 100%;
-          padding: 0.55rem 0.75rem;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          font-size: 0.84rem;
-          outline: none;
-          box-sizing: border-box;
-          margin-bottom: 0.5rem;
-        }
-
-        .btn-save-note {
-          align-self: flex-start;
-          background-color: #0F172A;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 4px;
-          padding: 0.4rem 0.85rem;
-          font-size: 0.78rem;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        .drawer-footer {
-          padding: 1.15rem 1.75rem;
-          border-top: 1px solid #E2E8F0;
-          background-color: #F8FAFC;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .btn-delete-record {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          background: none;
-          border: none;
-          color: #DC2626;
-          font-size: 0.80rem;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        .btn-done {
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 6px;
-          padding: 0.55rem 1.25rem;
-          font-size: 0.84rem;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        /* CMS Sub-Tabs & Form */
-        .cms-subtab-bar {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.5rem;
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 0.5rem;
-        }
-
-        .cms-subtab-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          padding: 0.50rem 0.90rem;
-          border-radius: 6px;
-          border: none;
-          background-color: transparent;
-          font-size: 0.82rem;
-          font-weight: 600;
-          color: #64748B;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .cms-subtab-pill:hover {
-          background-color: #F8FAFC;
-          color: #0A0A09;
-        }
-
-        .cms-subtab-pill.active {
-          background-color: #0A0A09;
-          color: #FFFFFF;
-        }
-
-        .cms-subtab-pane {
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-        }
-
-        .cms-card-tag {
-          font-size: 0.68rem;
-          font-weight: 800;
-          color: #AA2E1F;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-          margin-bottom: 0.35rem;
-        }
-
-        .full-width {
-          grid-column: 1 / -1;
-        }
-
-        .card-editor-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-          gap: 1.25rem;
-        }
-
-        .card-editor-item {
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          padding: 1.25rem;
-          display: flex;
-          flex-direction: column;
-          gap: 0.75rem;
-        }
-
-        .card-editor-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-bottom: 1px solid #E2E8F0;
-          padding-bottom: 0.65rem;
-        }
-
-        .card-editor-badge {
-          font-size: 0.72rem;
-          font-family: monospace;
-          font-weight: 700;
-          color: #64748B;
-        }
-
-        .card-editor-title {
-          font-size: 0.88rem;
-          color: #0A0A09;
-        }
-
-        .equipment-editor-card {
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          padding: 1.25rem;
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-        }
-
-        .eq-editor-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-bottom: 1px solid #E2E8F0;
-          padding-bottom: 0.75rem;
-        }
-
-        .eq-title-wrap {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-
-        .eq-rate-tag {
-          font-size: 0.82rem;
-          font-weight: 800;
-          color: #AA2E1F;
-          background-color: #FDF2F0;
-          padding: 2px 8px;
-          border-radius: 4px;
-        }
-
-        .image-input-with-preview {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .field-thumb-preview {
-          width: 60px;
-          height: 42px;
-          object-fit: cover;
-          border-radius: 4px;
-          border: 1px solid #CBD5E1;
-          background-color: #0A0A09;
-          flex-shrink: 0;
-        }
-
-        .faq-q-editable {
-          width: 100%;
-          border: 1px solid #E2E8F0;
-          padding: 0.40rem 0.55rem;
-          border-radius: 4px;
-          font-weight: 700;
-          font-size: 0.88rem;
-          color: #0A0A09;
-          background-color: #FAF8F5;
-        }
-
-        .faq-q-editable:focus {
-          border-color: #AA2E1F;
-          background: #FFFFFF;
-          outline: none;
-        }
-
-        .faq-a-editable {
-          width: 100%;
-          border: 1px solid #E2E8F0;
-          padding: 0.45rem 0.55rem;
-          border-radius: 4px;
-          font-size: 0.82rem;
-          color: #334155;
-          margin-top: 0.45rem;
-          background-color: #FFFFFF;
-          box-sizing: border-box;
-        }
-
-        .faq-a-editable:focus {
-          border-color: #AA2E1F;
-          outline: none;
-        }
-
-        .cms-card {
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 1.75rem;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        }
-
-        .cms-card-header {
-          margin-bottom: 1.5rem;
-        }
-
-        .cms-card-header.flex-between {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 0.75rem;
-        }
-
-        .cms-card-header h3 {
-          font-size: 1.15rem;
-          font-weight: 800;
-          color: #0A0A09;
-          margin: 0 0 0.25rem 0;
-        }
-
-        .cms-card-header p {
-          font-size: 0.82rem;
-          color: #64748B;
-          margin: 0;
-        }
-
-        .cms-form-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-          gap: 1.25rem;
-        }
-
-        .cms-form-grid.single-col {
-          grid-template-columns: 1fr;
-        }
-
-        .cms-field {
-          display: flex;
-          flex-direction: column;
-        }
-
-        .cms-field label {
-          font-size: 0.78rem;
-          font-weight: 700;
-          color: #334155;
-          margin-bottom: 0.35rem;
-        }
-
-        .cms-field input,
-        .cms-field select,
-        .cms-field textarea {
-          width: 100%;
-          padding: 0.55rem 0.75rem;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          font-size: 0.86rem;
-          outline: none;
-          box-sizing: border-box;
-          transition: border-color 140ms ease;
-        }
-
-        .cms-field input:focus,
-        .cms-field select:focus,
-        .cms-field textarea:focus {
-          border-color: #AA2E1F;
-        }
-
-        .field-hint {
-          font-size: 0.72rem;
-          color: #64748B;
-          margin-top: 0.25rem;
-        }
-
-        .announcement-config-box {
-          background-color: #FAF9F7;
-          border: 1px solid #EADBCC;
-          border-radius: 8px;
-          padding: 1.15rem;
-          margin-bottom: 1.5rem;
-        }
-
-        .announcement-toggle-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 0.75rem;
-        }
-
-        .toggle-switch {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          font-size: 0.80rem;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        .announcement-inputs {
-          display: grid;
-          grid-template-columns: 2fr 1fr;
-          gap: 0.75rem;
-        }
-
-        .announcement-inputs input {
-          padding: 0.50rem 0.75rem;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          font-size: 0.84rem;
-        }
-
-        .spec-strip-row {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 0.75rem;
-        }
-
-        /* Equipment Overrides */
-        .equipment-overrides-list {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-        }
-
-        .equipment-override-item {
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          padding: 1rem 1.25rem;
-        }
-
-        .eq-top-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 0.85rem;
-        }
-
-        .eq-name {
-          font-size: 0.95rem;
-          color: #0A0A09;
-        }
-
-        .eq-badge {
-          font-size: 0.70rem;
-          font-family: monospace;
-          background-color: #FFFFFF;
-          border: 1px solid #CBD5E1;
-          padding: 2px 6px;
-          border-radius: 4px;
-        }
-
-        .eq-inputs-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1rem;
-        }
-
-        /* FAQ List */
-        .btn-add-faq {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 6px;
-          padding: 0.45rem 0.85rem;
-          font-size: 0.80rem;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        .add-faq-box {
-          background-color: #F8FAFC;
-          border: 1px solid #CBD5E1;
-          border-radius: 8px;
-          padding: 1.15rem;
-          margin-bottom: 1.5rem;
-        }
-
-        .add-faq-box h4 {
-          margin: 0 0 0.75rem 0;
-          font-size: 0.92rem;
-          color: #0A0A09;
-        }
-
-        .faq-q-input,
-        .faq-a-input {
-          width: 100%;
-          padding: 0.50rem 0.75rem;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          font-size: 0.84rem;
-          box-sizing: border-box;
-          margin-bottom: 0.65rem;
-        }
-
-        .faq-action-row {
-          display: flex;
-          gap: 0.5rem;
-        }
-
-        .btn-save-faq {
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 4px;
-          padding: 0.45rem 0.85rem;
-          font-size: 0.80rem;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        .btn-cancel-faq {
-          background: none;
-          border: 1px solid #CBD5E1;
-          border-radius: 4px;
-          padding: 0.45rem 0.75rem;
-          font-size: 0.80rem;
-          cursor: pointer;
-        }
-
-        .faq-admin-list {
-          display: flex;
-          flex-direction: column;
-          gap: 0.75rem;
-        }
-
-        .faq-admin-item {
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          padding: 0.85rem 1rem;
-        }
-
-        .faq-item-top {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 0.5rem;
-        }
-
-        .faq-q {
-          font-size: 0.90rem;
-          color: #0A0A09;
-        }
-
-        .btn-delete-faq {
-          background: none;
-          border: none;
-          color: #DC2626;
-          cursor: pointer;
-          padding: 2px;
-        }
-
-        .faq-a {
-          font-size: 0.82rem;
-          color: #64748B;
-          margin: 0.35rem 0 0 0;
-          line-height: 1.5;
-        }
-
-        /* Media Library */
-        .media-register-form {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.85rem;
-          align-items: flex-end;
-        }
-
-        .btn-register-media {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          background-color: #0F172A;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 6px;
-          padding: 0.55rem 1rem;
-          font-size: 0.84rem;
-          font-weight: 700;
-          cursor: pointer;
-          height: 36px;
-        }
-
-        .media-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-          gap: 1.25rem;
-        }
-
-        .media-card {
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .media-thumb-wrap {
-          height: 140px;
-          background-color: #0F172A;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          overflow: hidden;
-        }
-
-        .media-thumb-wrap img {
-          max-width: 100%;
-          max-height: 100%;
-          object-fit: contain;
-        }
-
-        .media-card-body {
-          padding: 0.85rem;
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-        }
-
-        .media-cat-tag {
-          font-size: 0.68rem;
-          font-weight: 800;
-          color: #AA2E1F;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-
-        .media-title {
-          font-size: 0.86rem;
-          color: #0A0A09;
-          margin: 2px 0 4px 0;
-          line-height: 1.3;
-        }
-
-        .media-path {
-          font-size: 0.70rem;
-          color: #64748B;
-          word-break: break-all;
-          background-color: #F8FAFC;
-          padding: 2px 4px;
-          border-radius: 3px;
-        }
-
-        .btn-copy-path {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.35rem;
-          margin-top: 0.75rem;
-          width: 100%;
-          background-color: #F8FAFC;
-          border: 1px solid #CBD5E1;
-          border-radius: 4px;
-          padding: 0.35rem 0.5rem;
-          font-size: 0.74rem;
-          font-weight: 600;
-          color: #334155;
-          cursor: pointer;
-          transition: all 140ms ease;
-        }
-
-        .btn-copy-path:hover {
-          background-color: #FFFFFF;
-          border-color: #94A3B8;
-          color: #0A0A09;
-        }
-
-        .btn-copy-path.copied {
-          background-color: #ECFDF5;
-          border-color: #059669;
-          color: #059669;
-        }
-
-        /* KPI Dashboard Grid */
-        .kpi-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-          gap: 1.25rem;
-        }
-
-        .kpi-card {
-          background-color: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 1.25rem 1.35rem;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        }
-
-        .kpi-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 0.5rem;
-        }
-
-        .kpi-label {
-          font-size: 0.74rem;
-          font-weight: 700;
-          color: #64748B;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-
-        .kpi-icon {
-          padding: 6px;
-          border-radius: 6px;
-          box-sizing: content-box;
-        }
-
-        .kpi-icon.red {
-          background-color: #FEE2E2;
-          color: #AA2E1F;
-        }
-
-        .kpi-icon.amber {
-          background-color: #FEF3C7;
-          color: #D97706;
-        }
-
-        .kpi-icon.green {
-          background-color: #ECFDF5;
-          color: #059669;
-        }
-
-        .kpi-icon.slate {
-          background-color: #F1F5F9;
-          color: #475569;
-        }
-
-        .kpi-number {
-          font-size: 1.85rem;
-          font-weight: 800;
-          color: #0A0A09;
-          line-height: 1.2;
-          margin-bottom: 0.5rem;
-        }
-
-        .kpi-number.status-ok {
-          font-size: 1.15rem;
-          color: #059669;
-          margin-top: 0.25rem;
-        }
-
-        .kpi-sub {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 0.74rem;
-          color: #64748B;
-        }
-
-        .kpi-badge {
-          font-size: 0.68rem;
-          font-weight: 700;
-          padding: 1px 6px;
-          border-radius: 4px;
-        }
-
-        .kpi-badge.red {
-          background-color: #FEE2E2;
-          color: #991B1B;
-        }
-
-        .kpi-badge.amber {
-          background-color: #FEF3C7;
-          color: #92400E;
-        }
-
-        .kpi-badge.green {
-          background-color: #ECFDF5;
-          color: #065F46;
-        }
-
-        .overview-split-grid {
-          display: grid;
-          grid-template-columns: minmax(300px, 380px) 1fr;
-          gap: 1.5rem;
-          align-items: start;
-        }
-
-        .demand-bars-list {
-          display: flex;
-          flex-direction: column;
-          gap: 0.85rem;
-        }
-
-        .demand-bar-item {
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-        }
-
-        .demand-info {
-          display: flex;
-          justify-content: space-between;
-          font-size: 0.80rem;
-          color: #334155;
-        }
-
-        .bar-track {
-          height: 6px;
-          background-color: #F1F5F9;
-          border-radius: 3px;
-          overflow: hidden;
-        }
-
-        .bar-fill {
-          height: 100%;
-          border-radius: 3px;
-        }
-
-        .activity-list {
-          display: flex;
-          flex-direction: column;
-          gap: 0.65rem;
-        }
-
-        .activity-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 0.65rem 0.85rem;
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 6px;
-        }
-
-        .activity-icon-wrap {
-          width: 28px;
-          height: 28px;
-          border-radius: 6px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-right: 0.75rem;
-        }
-
-        .activity-icon-wrap.inquiry {
-          background-color: #FEE2E2;
-          color: #AA2E1F;
-        }
-
-        .activity-icon-wrap.booking {
-          background-color: #FEF3C7;
-          color: #D97706;
-        }
-
-        .activity-details {
-          flex: 1;
-        }
-
-        .activity-details strong {
-          display: block;
-          font-size: 0.85rem;
-          color: #0A0A09;
-        }
-
-        .activity-details span {
-          font-size: 0.74rem;
-          color: #64748B;
-        }
-
-        .activity-meta {
-          text-align: right;
-        }
-
-        .status-pill-small {
-          font-size: 0.68rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          padding: 1px 5px;
-          border-radius: 3px;
-        }
-
-        .status-pill-small.new {
-          background-color: #FEE2E2;
-          color: #991B1B;
-        }
-
-        .status-pill-small.confirmed,
-        .status-pill-small.contacted {
-          background-color: #ECFDF5;
-          color: #065F46;
-        }
-
-        .activity-time {
-          display: block;
-          font-size: 0.70rem;
-          color: #94A3B8;
-          margin-top: 1px;
-        }
-
-        .no-activity {
-          font-size: 0.84rem;
-          color: #64748B;
-          margin: 0;
-        }
-
-        /* Login Screen */
-        .admin-login-wrapper {
-          min-height: 100vh;
-          background-color: #0A0A09;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 2rem 1rem;
-        }
-
-        .admin-login-box {
-          max-width: 420px;
-          width: 100%;
-          background-color: #FFFFFF;
-          border-radius: 12px;
-          padding: 2.5rem 2rem;
-          border-top: 4px solid #AA2E1F;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
-        }
-
-        .admin-login-header {
-          text-align: center;
-          margin-bottom: 1.75rem;
-        }
-
-        .admin-login-header .admin-brand-badge {
-          display: inline-block;
-          margin-bottom: 0.5rem;
-        }
-
-        .admin-login-header h2 {
-          font-size: 1.5rem;
-          font-weight: 800;
-          color: #0A0A09;
-          margin: 0 0 0.25rem 0;
-        }
-
-        .admin-login-header p {
-          font-size: 0.82rem;
-          color: #64748B;
-          margin: 0;
-        }
-
-        .admin-login-error {
-          background-color: #FEF2F2;
-          border: 1px solid #FCA5A5;
-          color: #991B1B;
-          padding: 0.65rem 0.85rem;
-          border-radius: 6px;
-          font-size: 0.82rem;
-          display: flex;
-          align-items: center;
-          gap: 0.4rem;
-          margin-bottom: 1.25rem;
-        }
-
-        .admin-login-form {
-          display: flex;
-          flex-direction: column;
-          gap: 1.15rem;
-        }
-
-        .admin-form-group label {
-          display: block;
-          font-size: 0.78rem;
-          font-weight: 700;
-          color: #334155;
-          margin-bottom: 0.35rem;
-        }
-
-        .admin-form-group input {
-          width: 100%;
-          padding: 0.65rem 0.85rem;
-          font-size: 0.90rem;
-          border: 1px solid #CBD5E1;
-          border-radius: 6px;
-          box-sizing: border-box;
-          outline: none;
-        }
-
-        .admin-form-group input:focus {
-          border-color: #AA2E1F;
-        }
-
-        .admin-btn-login {
-          background-color: #AA2E1F;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 6px;
-          padding: 0.75rem;
-          font-size: 0.92rem;
-          font-weight: 700;
-          cursor: pointer;
-          transition: background-color 150ms ease;
-          margin-top: 0.35rem;
-        }
-
-        .admin-btn-login:hover {
-          background-color: #8C2417;
-        }
-
-        .admin-demo-shortcut {
-          margin-top: 0.75rem;
-          background-color: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          padding: 0.85rem;
-          font-size: 0.75rem;
-          color: #64748B;
-        }
-
-        .demo-badge {
-          font-weight: 800;
-          color: #0A0A09;
-          margin-bottom: 0.35rem;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-
-        .demo-creds {
-          display: flex;
-          flex-direction: column;
-          gap: 0.2rem;
-          margin-bottom: 0.6rem;
-        }
-
-        .demo-creds code {
-          background-color: #FFFFFF;
-          border: 1px solid #CBD5E1;
-          padding: 1px 4px;
-          border-radius: 3px;
-          color: #0A0A09;
-        }
-
-        .btn-fill-demo {
-          width: 100%;
-          background-color: #FFFFFF;
-          border: 1px solid #CBD5E1;
-          border-radius: 4px;
-          padding: 0.35rem;
-          font-size: 0.74rem;
-          font-weight: 600;
-          color: #334155;
-          cursor: pointer;
-        }
-
-        .btn-fill-demo:hover {
-          background-color: #F1F5F9;
-          color: #0A0A09;
-        }
-
-        .spin {
-          animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-
-        /* Mobile Responsive */
-        @media (max-width: 900px) {
-          .admin-sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            transform: translateX(-100%);
-            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
-          }
-
-          .admin-sidebar.mobile-open {
-            transform: translateX(0);
-          }
-
-          .mobile-close-btn {
-            display: block;
-          }
-
-          .mobile-hamburger {
-            display: block;
-          }
-
-          .workspace-header {
-            padding: 0.85rem 1rem;
-          }
-
-          .workspace-main {
-            padding: 1rem;
-          }
-
-          .overview-split-grid {
-            grid-template-columns: 1fr;
-          }
-
-          .desktop-only {
-            display: none;
-          }
-        }
-      `}</style>
     </div>
   );
 };

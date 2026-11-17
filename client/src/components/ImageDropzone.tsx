@@ -45,7 +45,6 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
     setUploadStats(null);
 
     try {
-      // Pass the previous value as oldUrl so backend unlinks it if it was in /uploads/
       const result = await uploadImageApi(file, value, category);
 
       if (result.success && result.url) {
@@ -104,20 +103,21 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
   return (
     <div style={{ marginBottom: '1.25rem' }}>
       {label && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-          <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#CBD5E1' }}>{label}</label>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+          <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1E293B' }}>{label}</label>
           <button
             type="button"
             onClick={() => setManualMode(!manualMode)}
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#94A3B8',
+              color: '#64748B',
               fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               gap: '0.3rem',
+              fontWeight: 500,
             }}
           >
             <Edit3 size={12} />
@@ -136,11 +136,12 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
             style={{
               flex: 1,
               padding: '0.65rem 0.85rem',
-              background: '#1A1A18',
-              border: '1px solid #333330',
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
               borderRadius: '6px',
-              color: '#FFFFFF',
+              color: '#0F172A',
               fontSize: '0.85rem',
+              outline: 'none',
             }}
           />
           {value && (
@@ -148,9 +149,9 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
               type="button"
               onClick={handleClear}
               style={{
-                background: '#2B2B28',
-                border: 'none',
-                color: '#EF4444',
+                background: '#FEE2E2',
+                border: '1px solid #FECACA',
+                color: '#DC2626',
                 padding: '0 0.8rem',
                 borderRadius: '6px',
                 cursor: 'pointer',
@@ -169,10 +170,10 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
           onClick={() => fileInputRef.current?.click()}
           style={{
             position: 'relative',
-            border: isDragging ? '2px dashed #AA2E1F' : '1px dashed #40403C',
-            borderRadius: '8px',
-            background: isDragging ? 'rgba(170, 46, 31, 0.08)' : '#181816',
-            padding: value ? '0.75rem' : '1.5rem 1rem',
+            border: isDragging ? '2px dashed #AA2E1F' : '1.5px dashed #CBD5E1',
+            borderRadius: '10px',
+            background: isDragging ? '#FEF2F2' : '#F8FAFC',
+            padding: value ? '0.85rem 1rem' : '1.75rem 1.25rem',
             textAlign: 'center',
             cursor: isUploading ? 'wait' : 'pointer',
             transition: 'all 0.2s ease',
@@ -190,19 +191,19 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
           {isUploading ? (
             <div style={{ padding: '1.5rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>
               <Loader2 size={32} className="spin-animate" style={{ color: '#AA2E1F' }} />
-              <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#EDE6D4' }}>Compressing &amp; Optimizing Image...</div>
-              <div style={{ fontSize: '0.75rem', color: '#94A3B8' }}>Converting to high-performance WebP</div>
+              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#0F172A' }}>Compressing &amp; Optimizing Image...</div>
+              <div style={{ fontSize: '0.78rem', color: '#64748B' }}>Converting to high-performance WebP</div>
             </div>
           ) : value ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', textAlign: 'left' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', textAlign: 'left' }}>
               <div
                 style={{
-                  width: '90px',
-                  height: '65px',
+                  width: '96px',
+                  height: '68px',
                   borderRadius: '6px',
                   overflow: 'hidden',
-                  background: '#0A0A09',
-                  border: '1px solid #333330',
+                  background: '#F1F5F9',
+                  border: '1px solid #E2E8F0',
                   flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
@@ -220,18 +221,18 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
               </div>
 
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {value.split('/').pop() || 'Current Image'}
                   </span>
                   {value.startsWith('/uploads/') && (
-                    <span style={{ fontSize: '0.65rem', background: '#AA2E1F', color: '#FFFFFF', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 700 }}>
-                      OPTIMIZED WEBP
+                    <span style={{ fontSize: '0.65rem', background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA', padding: '0.12rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
+                      WEBP
                     </span>
                   )}
                 </div>
 
-                <div style={{ fontSize: '0.74rem', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div style={{ fontSize: '0.76rem', color: '#64748B', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   <span>Drop new image to replace</span>
                   <span>&bull;</span>
                   <a
@@ -239,14 +240,14 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
                     target="_blank"
                     rel="noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    style={{ color: '#60A5FA', display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}
+                    style={{ color: '#2563EB', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}
                   >
                     View <ArrowUpRight size={11} />
                   </a>
                 </div>
 
                 {uploadStats && (
-                  <div style={{ marginTop: '0.35rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: '#4ADE80', background: 'rgba(74, 222, 128, 0.1)', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                  <div style={{ marginTop: '0.4rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', color: '#166534', background: '#DCFCE7', border: '1px solid #BBF7D0', padding: '0.15rem 0.55rem', borderRadius: '4px', fontWeight: 500 }}>
                     <CheckCircle2 size={12} />
                     <span>
                       Compressed: {formatBytes(uploadStats.original)} &rarr; {formatBytes(uploadStats.compressed)} (-{uploadStats.percent}%)
@@ -259,13 +260,17 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
                 type="button"
                 onClick={handleClear}
                 style={{
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  color: '#EF4444',
-                  padding: '0.5rem',
+                  background: '#FEE2E2',
+                  border: '1px solid #FECACA',
+                  color: '#DC2626',
+                  padding: '0.55rem',
                   borderRadius: '6px',
                   cursor: 'pointer',
                   flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'background 150ms ease',
                 }}
                 title="Remove image"
               >
@@ -273,27 +278,27 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.45rem' }}>
               <div
                 style={{
-                  width: '42px',
-                  height: '42px',
+                  width: '44px',
+                  height: '44px',
                   borderRadius: '50%',
-                  background: '#262624',
+                  background: '#FEE2E2',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#AA2E1F',
-                  marginBottom: '0.2rem',
+                  marginBottom: '0.15rem',
                 }}
               >
-                <UploadCloud size={20} />
+                <UploadCloud size={22} />
               </div>
-              <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#EDE6D4' }}>
+              <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0F172A' }}>
                 Drag &amp; drop image here, or <span style={{ color: '#AA2E1F', textDecoration: 'underline' }}>browse</span>
               </div>
-              <div style={{ fontSize: '0.74rem', color: '#94A3B8', maxWidth: '340px' }}>
-                PNG, JPG, WEBP, or SVG up to 25MB. Auto-converts to optimized WebP.
+              <div style={{ fontSize: '0.76rem', color: '#64748B', maxWidth: '360px' }}>
+                PNG, JPG, WEBP, or SVG up to 25MB. Auto-converts to high-performance WebP.
               </div>
             </div>
           )}
@@ -301,12 +306,12 @@ export const ImageDropzone: React.FC<ImageDropzoneProps> = ({
       )}
 
       {errorMessage && (
-        <div style={{ color: '#EF4444', fontSize: '0.74rem', marginTop: '0.35rem', fontWeight: 500 }}>
+        <div style={{ color: '#DC2626', fontSize: '0.76rem', marginTop: '0.35rem', fontWeight: 500 }}>
           {errorMessage}
         </div>
       )}
       {!errorMessage && helperText && !uploadStats && (
-        <div style={{ color: '#64748B', fontSize: '0.72rem', marginTop: '0.3rem' }}>
+        <div style={{ color: '#64748B', fontSize: '0.74rem', marginTop: '0.35rem' }}>
           {helperText}
         </div>
       )}

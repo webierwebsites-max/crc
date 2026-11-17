@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import rateLimit from 'express-rate-limit';
 import {
   adminLogin,
   adminVerify,
@@ -22,6 +23,18 @@ import { verifyAdminToken } from '../middleware/adminAuth.js';
 
 const router = Router();
 
+// Dedicated rate limiter to prevent brute force credential attacks on admin authentication
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Max 10 attempts per IP per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many administrative login attempts. Please wait 15 minutes before attempting to sign in again.',
+  },
+});
+
 // Configure multer for memory buffer uploads
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -36,7 +49,7 @@ const upload = multer({
 });
 
 // Public auth & CMS content endpoints
-router.post('/admin/login', adminLogin);
+router.post('/admin/login', adminLoginLimiter, adminLogin);
 router.get('/cms/content', getCmsContent);
 
 // Protected Admin Portal routes

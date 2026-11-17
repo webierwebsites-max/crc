@@ -26,6 +26,10 @@ export const DEFAULT_CMS_CONTENT = {
     text: 'Now accepting inquiries for 2026/2027 railcar fleet sourcing and industrial spur feasibility.',
     link: '/quote',
   },
+
+
+
+  
   home: {
     hero: {
       eyebrow: 'Coast Road Capital • Industrial Freight & Rail Solutions',

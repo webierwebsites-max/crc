@@ -86,6 +86,8 @@ const inquirySchema = new mongoose.Schema(
 );
 
 inquirySchema.index({ createdAt: -1 });
+inquirySchema.index({ status: 1, createdAt: -1 });
+inquirySchema.index({ type: 1, createdAt: -1 });
 inquirySchema.index({ email: 1 });
 inquirySchema.index({ category: 1 });
 

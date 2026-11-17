@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
+import { v2 as cloudinary } from 'cloudinary';
 import { Inquiry } from '../models/Inquiry.js';
 import { Estimate } from '../models/Estimate.js';
 import { BookingRequest } from '../models/BookingRequest.js';
@@ -18,8 +19,109 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
+// Configure Cloudinary if credentials exist in environment (for persistent cloud media on Vercel)
+const isCloudinaryActive = Boolean(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
+
+if (isCloudinaryActive) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+  console.log('[Media Engine] Cloudinary configured for persistent cloud media storage.');
+}
+
 // In-memory fallback stores
 let inMemoryCmsContent = { ...DEFAULT_CMS_CONTENT, updatedAt: new Date() };
+
+// High-performance in-memory CMS content caching & ETag versioning
+let cachedCmsPayload = null;
+let cachedCmsEtag = null;
+let cachedCmsTime = 0;
+
+function buildFullCmsPayload(doc) {
+  const source = doc || inMemoryCmsContent || DEFAULT_CMS_CONTENT;
+  return {
+    ...DEFAULT_CMS_CONTENT,
+    ...source,
+    home: {
+      ...DEFAULT_CMS_CONTENT.home,
+      ...(source.home || {}),
+      hero: { ...DEFAULT_CMS_CONTENT.home?.hero, ...(source.home?.hero || {}) },
+      servicesHeader: { ...DEFAULT_CMS_CONTENT.home?.servicesHeader, ...(source.home?.servicesHeader || {}) },
+      services: source.home?.services && source.home.services.length > 0 ? source.home.services : DEFAULT_CMS_CONTENT.home?.services,
+      whoWeAre: { ...DEFAULT_CMS_CONTENT.home?.whoWeAre, ...(source.home?.whoWeAre || {}) },
+      estimatorCallout: { ...DEFAULT_CMS_CONTENT.home?.estimatorCallout, ...(source.home?.estimatorCallout || {}) },
+      deliveryProcess: {
+        ...DEFAULT_CMS_CONTENT.home?.deliveryProcess,
+        ...(source.home?.deliveryProcess || {}),
+        steps: source.home?.deliveryProcess?.steps && source.home.deliveryProcess.steps.length > 0 ? source.home.deliveryProcess.steps : DEFAULT_CMS_CONTENT.home?.deliveryProcess?.steps,
+      },
+      railroadSupportBento: source.home?.railroadSupportBento || DEFAULT_CMS_CONTENT.home?.railroadSupportBento,
+      partnerCarrier: { ...DEFAULT_CMS_CONTENT.home?.partnerCarrier, ...(source.home?.partnerCarrier || {}) },
+    },
+    about: {
+      ...DEFAULT_CMS_CONTENT.about,
+      ...(source.about || {}),
+      hero: { ...DEFAULT_CMS_CONTENT.about?.hero, ...(source.about?.hero || {}) },
+      heritage: { ...DEFAULT_CMS_CONTENT.about?.heritage, ...(source.about?.heritage || {}) },
+      leadership: { ...DEFAULT_CMS_CONTENT.about?.leadership, ...(source.about?.leadership || {}) },
+    },
+    companyValues: {
+      ...DEFAULT_CMS_CONTENT.companyValues,
+      ...(source.companyValues || {}),
+      hero: { ...DEFAULT_CMS_CONTENT.companyValues?.hero, ...(source.companyValues?.hero || {}) },
+      values: source.companyValues?.values && source.companyValues.values.length > 0 ? source.companyValues.values : DEFAULT_CMS_CONTENT.companyValues?.values,
+    },
+    railroadPartnerships: {
+      ...DEFAULT_CMS_CONTENT.railroadPartnerships,
+      ...(source.railroadPartnerships || {}),
+      hero: { ...DEFAULT_CMS_CONTENT.railroadPartnerships?.hero, ...(source.railroadPartnerships?.hero || {}) },
+      bentoCards: source.railroadPartnerships?.bentoCards && source.railroadPartnerships.bentoCards.length > 0 ? source.railroadPartnerships.bentoCards : DEFAULT_CMS_CONTENT.railroadPartnerships?.bentoCards,
+      partnerCarrier: { ...DEFAULT_CMS_CONTENT.railroadPartnerships?.partnerCarrier, ...(source.railroadPartnerships?.partnerCarrier || {}) },
+    },
+    costEstimator: {
+      ...DEFAULT_CMS_CONTENT.costEstimator,
+      ...(source.costEstimator || {}),
+      categoryRates:
+        source.costEstimator?.categoryRates && source.costEstimator.categoryRates.length > 0
+          ? source.costEstimator.categoryRates
+          : DEFAULT_CMS_CONTENT.costEstimator?.categoryRates,
+      termFactors:
+        source.costEstimator?.termFactors && source.costEstimator.termFactors.length > 0
+          ? source.costEstimator.termFactors
+          : DEFAULT_CMS_CONTENT.costEstimator?.termFactors,
+      volumeTiers:
+        source.costEstimator?.volumeTiers && source.costEstimator.volumeTiers.length > 0
+          ? source.costEstimator.volumeTiers
+          : DEFAULT_CMS_CONTENT.costEstimator?.volumeTiers,
+      regionFactors:
+        source.costEstimator?.regionFactors && source.costEstimator.regionFactors.length > 0
+          ? source.costEstimator.regionFactors
+          : DEFAULT_CMS_CONTENT.costEstimator?.regionFactors,
+    },
+    companyInfo: { ...DEFAULT_CMS_CONTENT.companyInfo, ...(source.companyInfo || {}) },
+    hero: { ...DEFAULT_CMS_CONTENT.hero, ...(source.hero || {}) },
+    announcement: { ...DEFAULT_CMS_CONTENT.announcement, ...(source.announcement || {}) },
+  };
+}
+
+export function invalidateCmsCache(newDoc = null) {
+  if (newDoc) {
+    cachedCmsPayload = buildFullCmsPayload(newDoc);
+    cachedCmsTime = Date.now();
+    cachedCmsEtag = `W/"crc-cms-${cachedCmsTime}"`;
+  } else {
+    cachedCmsPayload = null;
+    cachedCmsEtag = null;
+    cachedCmsTime = 0;
+  }
+}
 
 // Admin authentication credentials (configurable via env)
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@coastroadcapital.com';
@@ -383,85 +485,39 @@ export const updateBookingStatus = async (req, res) => {
 
 export const getCmsContent = async (req, res) => {
   try {
+    // 1. Return instantaneous in-memory cached CMS payload if warm
+    if (cachedCmsPayload && cachedCmsEtag) {
+      const clientEtag = req.headers['if-none-match'];
+      if (clientEtag && clientEtag === cachedCmsEtag) {
+        return res.status(304).end();
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.setHeader('ETag', cachedCmsEtag);
+      return res.status(200).json({ success: true, data: cachedCmsPayload, cached: true });
+    }
+
     const isMongo = mongoose.connection.readyState === 1;
 
     if (isMongo) {
       let doc = await CmsContent.findOne({ key: 'main' }).lean();
       if (!doc) {
         doc = await CmsContent.create(DEFAULT_CMS_CONTENT);
-      } else {
-        // Deep merge with DEFAULT_CMS_CONTENT so newly added sections/fields are never undefined
-        doc = {
-          ...DEFAULT_CMS_CONTENT,
-          ...doc,
-          home: {
-            ...DEFAULT_CMS_CONTENT.home,
-            ...(doc.home || {}),
-            hero: { ...DEFAULT_CMS_CONTENT.home?.hero, ...(doc.home?.hero || {}) },
-            servicesHeader: { ...DEFAULT_CMS_CONTENT.home?.servicesHeader, ...(doc.home?.servicesHeader || {}) },
-            services: doc.home?.services && doc.home.services.length > 0 ? doc.home.services : DEFAULT_CMS_CONTENT.home?.services,
-            whoWeAre: { ...DEFAULT_CMS_CONTENT.home?.whoWeAre, ...(doc.home?.whoWeAre || {}) },
-            estimatorCallout: { ...DEFAULT_CMS_CONTENT.home?.estimatorCallout, ...(doc.home?.estimatorCallout || {}) },
-            deliveryProcess: {
-              ...DEFAULT_CMS_CONTENT.home?.deliveryProcess,
-              ...(doc.home?.deliveryProcess || {}),
-              steps: doc.home?.deliveryProcess?.steps && doc.home.deliveryProcess.steps.length > 0 ? doc.home.deliveryProcess.steps : DEFAULT_CMS_CONTENT.home?.deliveryProcess?.steps,
-            },
-            railroadSupportBento: doc.home?.railroadSupportBento || DEFAULT_CMS_CONTENT.home?.railroadSupportBento,
-            partnerCarrier: { ...DEFAULT_CMS_CONTENT.home?.partnerCarrier, ...(doc.home?.partnerCarrier || {}) },
-          },
-          about: {
-            ...DEFAULT_CMS_CONTENT.about,
-            ...(doc.about || {}),
-            hero: { ...DEFAULT_CMS_CONTENT.about?.hero, ...(doc.about?.hero || {}) },
-            heritage: { ...DEFAULT_CMS_CONTENT.about?.heritage, ...(doc.about?.heritage || {}) },
-            leadership: { ...DEFAULT_CMS_CONTENT.about?.leadership, ...(doc.about?.leadership || {}) },
-          },
-          companyValues: {
-            ...DEFAULT_CMS_CONTENT.companyValues,
-            ...(doc.companyValues || {}),
-            hero: { ...DEFAULT_CMS_CONTENT.companyValues?.hero, ...(doc.companyValues?.hero || {}) },
-            values: doc.companyValues?.values && doc.companyValues.values.length > 0 ? doc.companyValues.values : DEFAULT_CMS_CONTENT.companyValues?.values,
-          },
-          railroadPartnerships: {
-            ...DEFAULT_CMS_CONTENT.railroadPartnerships,
-            ...(doc.railroadPartnerships || {}),
-            hero: { ...DEFAULT_CMS_CONTENT.railroadPartnerships?.hero, ...(doc.railroadPartnerships?.hero || {}) },
-            bentoCards: doc.railroadPartnerships?.bentoCards && doc.railroadPartnerships.bentoCards.length > 0 ? doc.railroadPartnerships.bentoCards : DEFAULT_CMS_CONTENT.railroadPartnerships?.bentoCards,
-            partnerCarrier: { ...DEFAULT_CMS_CONTENT.railroadPartnerships?.partnerCarrier, ...(doc.railroadPartnerships?.partnerCarrier || {}) },
-          },
-          costEstimator: {
-            ...DEFAULT_CMS_CONTENT.costEstimator,
-            ...(doc.costEstimator || {}),
-            categoryRates:
-              doc.costEstimator?.categoryRates && doc.costEstimator.categoryRates.length > 0
-                ? doc.costEstimator.categoryRates
-                : DEFAULT_CMS_CONTENT.costEstimator?.categoryRates,
-            termFactors:
-              doc.costEstimator?.termFactors && doc.costEstimator.termFactors.length > 0
-                ? doc.costEstimator.termFactors
-                : DEFAULT_CMS_CONTENT.costEstimator?.termFactors,
-            volumeTiers:
-              doc.costEstimator?.volumeTiers && doc.costEstimator.volumeTiers.length > 0
-                ? doc.costEstimator.volumeTiers
-                : DEFAULT_CMS_CONTENT.costEstimator?.volumeTiers,
-            regionFactors:
-              doc.costEstimator?.regionFactors && doc.costEstimator.regionFactors.length > 0
-                ? doc.costEstimator.regionFactors
-                : DEFAULT_CMS_CONTENT.costEstimator?.regionFactors,
-          },
-          companyInfo: { ...DEFAULT_CMS_CONTENT.companyInfo, ...(doc.companyInfo || {}) },
-          hero: { ...DEFAULT_CMS_CONTENT.hero, ...(doc.hero || {}) },
-          announcement: { ...DEFAULT_CMS_CONTENT.announcement, ...(doc.announcement || {}) },
-        };
+        if (doc && doc.toObject) doc = doc.toObject();
       }
-      return res.status(200).json({ success: true, data: doc });
+      invalidateCmsCache(doc);
     } else {
-      return res.status(200).json({ success: true, data: inMemoryCmsContent });
+      invalidateCmsCache(inMemoryCmsContent);
     }
+
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    if (cachedCmsEtag) {
+      res.setHeader('ETag', cachedCmsEtag);
+    }
+    return res.status(200).json({ success: true, data: cachedCmsPayload || inMemoryCmsContent });
   } catch (err) {
     console.error('[Get CMS Content Error]', err);
-    return res.status(200).json({ success: true, data: inMemoryCmsContent });
+    return res.status(200).json({ success: true, data: cachedCmsPayload || inMemoryCmsContent });
   }
 };
 
@@ -482,6 +538,7 @@ export const updateCmsContent = async (req, res) => {
         { $set: payload },
         { new: true, upsert: true }
       ).lean();
+      invalidateCmsCache(doc);
       return res.status(200).json({
         success: true,
         message: 'Website content updated successfully. Live across client applications.',
@@ -492,6 +549,7 @@ export const updateCmsContent = async (req, res) => {
         ...inMemoryCmsContent,
         ...payload,
       };
+      invalidateCmsCache(inMemoryCmsContent);
       return res.status(200).json({
         success: true,
         message: 'Website content updated successfully (in memory).',
@@ -549,6 +607,7 @@ export const addMediaAsset = async (req, res) => {
       inMemoryCmsContent.media = [...(inMemoryCmsContent.media || []), newAsset];
     }
 
+    invalidateCmsCache(null);
     return res.status(201).json({ success: true, message: 'Media asset registered.', data: newAsset });
   } catch (err) {
     console.error('[Add Media Error]', err);
@@ -585,14 +644,40 @@ export const uploadAndCompressImage = async (req, res) => {
       .webp({ quality: 80, effort: 4 })
       .toBuffer();
 
-    await fs.promises.writeFile(outputPath, compressedBuffer);
     const compressedSize = compressedBuffer.length;
     const savedPercent =
       originalSize > 0 ? Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100)) : 0;
 
-    const newUrl = `/uploads/${filename}`;
+    let newUrl = '';
+    let publicId = null;
 
-    // Safely delete previous image if it was an uploaded file in /uploads/
+    if (isCloudinaryActive) {
+      // Stream buffer directly to Cloudinary CDN for permanent cloud persistence on Vercel
+      const uploadResult = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'coastroadcapital',
+            public_id: `crc_${timestamp}_${rand}`,
+            format: 'webp',
+            resource_type: 'image',
+          },
+          (error, result) => {
+            if (error) return reject(error);
+            resolve(result);
+          }
+        );
+        stream.end(compressedBuffer);
+      });
+
+      newUrl = uploadResult.secure_url;
+      publicId = uploadResult.public_id;
+    } else {
+      // Local disk storage (for development / traditional node servers)
+      await fs.promises.writeFile(outputPath, compressedBuffer);
+      newUrl = `/uploads/${filename}`;
+    }
+
+    // Safely delete previous image if replacing an existing one
     if (oldUrl && typeof oldUrl === 'string') {
       try {
         const cleanOldUrl = oldUrl.split('?')[0].trim();
@@ -603,6 +688,11 @@ export const uploadAndCompressImage = async (req, res) => {
             await fs.promises.unlink(oldFilePath);
             console.log(`[Media Upload] Old uploaded image removed from disk: ${oldFilename}`);
           }
+        } else if (cleanOldUrl.includes('cloudinary.com') && isCloudinaryActive) {
+          const parts = cleanOldUrl.split('/');
+          const filenameWithExt = parts.slice(-2).join('/').replace(/\.[^/.]+$/, '');
+          await cloudinary.uploader.destroy(filenameWithExt);
+          console.log(`[Media Upload] Old Cloudinary image removed: ${filenameWithExt}`);
         }
       } catch (cleanupErr) {
         console.warn('[Media Upload] Old image cleanup notice:', cleanupErr?.message);
@@ -628,6 +718,8 @@ export const uploadAndCompressImage = async (req, res) => {
     } else {
       inMemoryCmsContent.media = [...(inMemoryCmsContent.media || []), newMediaAsset];
     }
+
+    invalidateCmsCache(null);
 
     return res.status(200).json({
       success: true,
@@ -662,18 +754,31 @@ export const deleteMediaAsset = async (req, res) => {
       inMemoryCmsContent.media = (inMemoryCmsContent.media || []).filter((m) => m.id !== id);
     }
 
-    if (targetAsset?.url && targetAsset.url.startsWith('/uploads/')) {
-      try {
-        const filename = path.basename(targetAsset.url.split('?')[0]);
-        const filePath = path.join(UPLOADS_DIR, filename);
-        if (filePath.startsWith(UPLOADS_DIR) && fs.existsSync(filePath)) {
-          await fs.promises.unlink(filePath);
-          console.log(`[Media Delete] File removed from disk: ${filename}`);
+    if (targetAsset?.url) {
+      if (targetAsset.url.startsWith('/uploads/')) {
+        try {
+          const filename = path.basename(targetAsset.url.split('?')[0]);
+          const filePath = path.join(UPLOADS_DIR, filename);
+          if (filePath.startsWith(UPLOADS_DIR) && fs.existsSync(filePath)) {
+            await fs.promises.unlink(filePath);
+            console.log(`[Media Delete] File removed from disk: ${filename}`);
+          }
+        } catch (fErr) {
+          console.warn('[Media Delete] File removal warning:', fErr?.message);
         }
-      } catch (fErr) {
-        console.warn('[Media Delete] File removal warning:', fErr?.message);
+      } else if (targetAsset.url.includes('cloudinary.com') && isCloudinaryActive) {
+        try {
+          const parts = targetAsset.url.split('/');
+          const filenameWithExt = parts.slice(-2).join('/').replace(/\.[^/.]+$/, '');
+          await cloudinary.uploader.destroy(filenameWithExt);
+          console.log(`[Media Delete] Cloudinary file removed: ${filenameWithExt}`);
+        } catch (cErr) {
+          console.warn('[Media Delete] Cloudinary delete warning:', cErr?.message);
+        }
       }
     }
+
+    invalidateCmsCache(null);
 
     return res.status(200).json({ success: true, message: 'Media asset deleted successfully.' });
   } catch (err) {

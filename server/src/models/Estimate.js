@@ -92,6 +92,7 @@ const estimateSchema = new mongoose.Schema(
 );
 
 estimateSchema.index({ createdAt: -1 });
+estimateSchema.index({ status: 1, createdAt: -1 });
 estimateSchema.index({ 'contactInfo.email': 1 });
 
 export const Estimate = mongoose.model('Estimate', estimateSchema);

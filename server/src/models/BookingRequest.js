@@ -62,5 +62,7 @@ const bookingRequestSchema = new mongoose.Schema(
 );
 
 bookingRequestSchema.index({ createdAt: -1 });
+bookingRequestSchema.index({ status: 1, createdAt: -1 });
+bookingRequestSchema.index({ email: 1 });
 
 export const BookingRequest = mongoose.model('BookingRequest', bookingRequestSchema);

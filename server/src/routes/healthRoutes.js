@@ -12,14 +12,22 @@ router.get('/health', (req, res) => {
     3: 'disconnecting',
   };
 
+  const mem = process.memoryUsage();
+
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.floor(process.uptime()),
     service: 'Coast Road Capital API',
     version: '1.0.0 (Phase 1)',
     database: {
       state: statusMap[dbStatus] || 'unknown',
       connected: dbStatus === 1,
+    },
+    performance: {
+      memoryUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
+      memoryTotalMb: Math.round((mem.heapTotal / 1024 / 1024) * 10) / 10,
+      rssMb: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
     },
     phase: 'Phase 1 - Production Ready MERN Corporate Platform',
   });
