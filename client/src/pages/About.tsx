@@ -21,7 +21,7 @@ export const About: React.FC = () => {
       >
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
           <img
-            src={cms.about?.hero?.bgImage || '/images/hero/DSC_0004.jpg'}
+            src={cms.about?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
             alt=""
             aria-hidden="true"
             fetchPriority="high"
@@ -135,7 +135,7 @@ export const About: React.FC = () => {
                 }}
               >
                 <img
-                  src="/images/Trains serving industries-additional railcar images/DSC06309 (1).jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg"
                   alt="Railcar fleet haulage along North American mainline corridor"
                   width={600}
                   height={380}
@@ -598,7 +598,7 @@ export const About: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
               <div style={{ height: '220px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/DSC09750(1).jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg"
                   alt="Locomotive switching cars on industrial siding turnout"
                   width={400}
                   height={220}
@@ -621,7 +621,7 @@ export const About: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
               <div style={{ height: '220px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/16424.jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922734/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16424.jpg"
                   alt="Rail delivery to industrial processing facility"
                   width={400}
                   height={220}
@@ -644,7 +644,7 @@ export const About: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
               <div style={{ height: '220px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/16410.jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922725/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16410.jpg"
                   alt="Track maintenance and siding inspection with railcar staging"
                   width={400}
                   height={220}
@@ -667,7 +667,7 @@ export const About: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
               <div style={{ height: '220px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/16397.jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922717/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16397.jpg"
                   alt="High-cube boxcar deployed on industrial freight corridor"
                   width={400}
                   height={220}

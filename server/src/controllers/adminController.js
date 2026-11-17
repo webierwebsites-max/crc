@@ -19,21 +19,22 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
-// Configure Cloudinary if credentials exist in environment (for persistent cloud media on Vercel)
-const isCloudinaryActive = Boolean(
-  process.env.CLOUDINARY_CLOUD_NAME &&
-  process.env.CLOUDINARY_API_KEY &&
-  process.env.CLOUDINARY_API_SECRET
-);
+// Helper to dynamically get configured Cloudinary client (for persistent cloud media on Vercel)
+function getCloudinaryClient() {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
 
-if (isCloudinaryActive) {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-    secure: true,
-  });
-  console.log('[Media Engine] Cloudinary configured for persistent cloud media storage.');
+  if (cloudName && apiKey && apiSecret) {
+    cloudinary.config({
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+      secure: true,
+    });
+    return cloudinary;
+  }
+  return null;
 }
 
 // In-memory fallback stores
@@ -650,11 +651,12 @@ export const uploadAndCompressImage = async (req, res) => {
 
     let newUrl = '';
     let publicId = null;
+    const cloudClient = getCloudinaryClient();
 
-    if (isCloudinaryActive) {
+    if (cloudClient) {
       // Stream buffer directly to Cloudinary CDN for permanent cloud persistence on Vercel
       const uploadResult = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
+        const stream = cloudClient.uploader.upload_stream(
           {
             folder: 'coastroadcapital',
             public_id: `crc_${timestamp}_${rand}`,
@@ -688,10 +690,10 @@ export const uploadAndCompressImage = async (req, res) => {
             await fs.promises.unlink(oldFilePath);
             console.log(`[Media Upload] Old uploaded image removed from disk: ${oldFilename}`);
           }
-        } else if (cleanOldUrl.includes('cloudinary.com') && isCloudinaryActive) {
+        } else if (cleanOldUrl.includes('cloudinary.com') && cloudClient) {
           const parts = cleanOldUrl.split('/');
           const filenameWithExt = parts.slice(-2).join('/').replace(/\.[^/.]+$/, '');
-          await cloudinary.uploader.destroy(filenameWithExt);
+          await cloudClient.uploader.destroy(filenameWithExt);
           console.log(`[Media Upload] Old Cloudinary image removed: ${filenameWithExt}`);
         }
       } catch (cleanupErr) {
@@ -754,6 +756,8 @@ export const deleteMediaAsset = async (req, res) => {
       inMemoryCmsContent.media = (inMemoryCmsContent.media || []).filter((m) => m.id !== id);
     }
 
+    const cloudClient = getCloudinaryClient();
+
     if (targetAsset?.url) {
       if (targetAsset.url.startsWith('/uploads/')) {
         try {
@@ -766,7 +770,7 @@ export const deleteMediaAsset = async (req, res) => {
         } catch (fErr) {
           console.warn('[Media Delete] File removal warning:', fErr?.message);
         }
-      } else if (targetAsset.url.includes('cloudinary.com') && isCloudinaryActive) {
+      } else if (targetAsset.url.includes('cloudinary.com') && cloudClient) {
         try {
           const parts = targetAsset.url.split('/');
           const filenameWithExt = parts.slice(-2).join('/').replace(/\.[^/.]+$/, '');

@@ -156,7 +156,7 @@ export const Header: React.FC = () => {
             aria-label="Coast Road Capital Homepage"
           >
             <img
-              src="/images/branding/crc-logo-color.png"
+              src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png"
               alt="Coast Road Capital"
               width={260}
               height={64}
@@ -358,7 +358,7 @@ export const Header: React.FC = () => {
             {/* Drawer Top */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <img
-                src="/images/branding/crc-logo-color.png"
+                src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png"
                 alt="Coast Road Capital"
                 width={170}
                 height={42}

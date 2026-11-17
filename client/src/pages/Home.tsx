@@ -442,7 +442,7 @@ export const Home: React.FC = () => {
         {/* Background Image Container with overflow hidden to clip scaled image */}
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1, pointerEvents: 'none' }}>
           <img
-            src={cms.home?.hero?.bgImage || cms.hero?.bgImage || '/images/hero/DSC_0004.jpg'}
+            src={cms.home?.hero?.bgImage || cms.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
             alt=""
             aria-hidden="true"
             fetchPriority="high"
@@ -1152,7 +1152,7 @@ export const Home: React.FC = () => {
                 }}
               >
                 <img
-                  src={cms.home?.whoWeAre?.image || '/images/Trains serving industries-additional railcar images/DSC06309 (1).jpg'}
+                  src={cms.home?.whoWeAre?.image || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg'}
                   alt="Trains serving industrial shippers across North American rail corridors"
                   width={600}
                   height={400}

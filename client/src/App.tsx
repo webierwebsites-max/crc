@@ -26,17 +26,17 @@ export const App: React.FC = () => {
   // Idle prefetching for critical equipment & fleet images so all tab/page transitions are instant
   useEffect(() => {
     const criticalImages = [
-      '/images/hero/DSC_0004.webp',
-      '/images/hero/DSC_0004.jpg',
-      '/images/equipment/category-covered-hoppers.jpg',
-      '/images/equipment/category-boxcars.jpg',
-      '/images/equipment/category-open-top-hoppers.jpg',
-      '/images/equipment/category-tank-cars.jpg',
-      '/images/equipment/category-gondolas.jpg',
-      '/images/equipment/category-centerbeam.jpg',
-      '/images/equipment/category-bulkhead.jpg',
-      '/images/Trains serving industries-additional railcar images/DSC06309 (1).jpg',
-      '/images/Trains serving industries-additional railcar images/DSC09750(1).jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922699/coastroadcapital/crc_hero_dsc_0004.webp',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922688/coastroadcapital/crc_equipment_category-covered-hoppers.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922683/coastroadcapital/crc_equipment_category-boxcars.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922692/coastroadcapital/crc_equipment_category-open-top-hoppers.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922694/coastroadcapital/crc_equipment_category-tank-cars.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922690/coastroadcapital/crc_equipment_category-gondolas.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922687/coastroadcapital/crc_equipment_category-centerbeam.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922685/coastroadcapital/crc_equipment_category-bulkhead.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg',
+      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg',
     ];
 
     const prefetch = () => {

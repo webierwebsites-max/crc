@@ -300,7 +300,7 @@ export const Admin: React.FC = () => {
             {/* Header / Brand */}
             <div className="admin-login-header">
               <img
-                src="/images/branding/crc-logo-white.webp"
+                src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922680/coastroadcapital/crc_branding_crc-logo-white.webp"
                 alt="Coast Road Capital"
                 className="admin-login-logo"
                 onError={(e) => {
@@ -1153,7 +1153,7 @@ export const Admin: React.FC = () => {
                         <ImageDropzone
                           label="Hero Background Image (Drag & Drop or Click)"
                           category="hero"
-                          value={cmsData.home?.hero?.bgImage ?? cmsData.hero?.bgImage ?? '/images/hero/DSC_0004.jpg'}
+                          value={cmsData.home?.hero?.bgImage ?? cmsData.hero?.bgImage ?? 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
                           onChange={(newUrl) =>
                             setCmsData({
                               ...cmsData,
@@ -1536,7 +1536,7 @@ export const Admin: React.FC = () => {
                         <ImageDropzone
                           label="Feature Operational Photo (Drag & Drop or Click)"
                           category="operations"
-                          value={cmsData.home?.whoWeAre?.image ?? '/images/Trains serving industries-additional railcar images/DSC06309 (1).jpg'}
+                          value={cmsData.home?.whoWeAre?.image ?? 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg'}
                           onChange={(newUrl) =>
                             setCmsData({
                               ...cmsData,
@@ -2539,7 +2539,7 @@ export const Admin: React.FC = () => {
                         <ImageDropzone
                           label="About Hero Background Image (Drag & Drop or Click)"
                           category="hero"
-                          value={cmsData.about?.hero?.bgImage || '/images/hero/DSC_0004.jpg'}
+                          value={cmsData.about?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
                           onChange={(newUrl) =>
                             setCmsData({
                               ...cmsData,
@@ -2715,7 +2715,7 @@ export const Admin: React.FC = () => {
                         <ImageDropzone
                           label="Founder Photo / Badge Image (Drag & Drop or Click)"
                           category="leadership"
-                          value={cmsData.about?.leadership?.image || '/images/branding/Angular CRC Railroad Badge Logo.png'}
+                          value={cmsData.about?.leadership?.image || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922674/coastroadcapital/crc_branding_crc-badge.webp'}
                           onChange={(newUrl) =>
                             setCmsData({
                               ...cmsData,
@@ -3119,7 +3119,7 @@ export const Admin: React.FC = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. /images/equipment/category-boxcars.webp"
+                      placeholder="e.g. https://res.cloudinary.com/xnncprxi/image/upload/v1794922684/coastroadcapital/crc_equipment_category-boxcars.webp"
                       value={newMediaUrl}
                       onChange={(e) => setNewMediaUrl(e.target.value)}
                     />

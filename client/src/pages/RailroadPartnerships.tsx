@@ -138,7 +138,7 @@ export const RailroadPartnerships: React.FC = () => {
       >
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
           <img
-            src={cms.railroadPartnerships?.hero?.bgImage || '/images/hero/DSC_0004.jpg'}
+            src={cms.railroadPartnerships?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
             alt=""
             aria-hidden="true"
             fetchPriority="high"
@@ -228,7 +228,7 @@ export const RailroadPartnerships: React.FC = () => {
                 }}
               >
                 <img
-                  src="/images/Trains serving industries-additional railcar images/DSC09750(1).jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg"
                   alt="Industrial switching operations connecting mainline freight"
                   width={600}
                   height={380}

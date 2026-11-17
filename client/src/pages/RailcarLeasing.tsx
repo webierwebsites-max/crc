@@ -173,9 +173,9 @@ export const RailcarLeasing: React.FC = () => {
       <section className="catalog-hero-section" style={{ position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
           <picture>
-            <source srcSet="/images/hero/DSC_0004.webp" type="image/webp" />
+            <source srcSet="https://res.cloudinary.com/xnncprxi/image/upload/v1794922699/coastroadcapital/crc_hero_dsc_0004.webp" type="image/webp" />
             <img
-              src="/images/hero/DSC_0004.jpg"
+              src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg"
               alt=""
               aria-hidden="true"
               fetchPriority="high"
@@ -531,7 +531,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/DSC09750(1).jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg"
                   alt="Industrial siding turnout switching"
                   width={400}
                   height={210}
@@ -557,7 +557,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/16424.jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922734/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16424.jpg"
                   alt="Rail delivery to industrial processing facility"
                   width={400}
                   height={210}
@@ -583,7 +583,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/DSC06309 (1).jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg"
                   alt="Mainline freight rail delivery"
                   width={400}
                   height={210}
@@ -609,7 +609,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="/images/Trains serving industries-additional railcar images/16410.jpg"
+                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922725/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16410.jpg"
                   alt="Track siding inspection and maintenance"
                   width={400}
                   height={210}

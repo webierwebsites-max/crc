@@ -2331,9 +2331,9 @@ export const RailcarViewer: React.FC = () => {
       >
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
           <picture>
-            <source srcSet="/images/hero/DSC_0004.webp" type="image/webp" />
+            <source srcSet="https://res.cloudinary.com/xnncprxi/image/upload/v1794922699/coastroadcapital/crc_hero_dsc_0004.webp" type="image/webp" />
             <img
-              src="/images/hero/DSC_0004.jpg"
+              src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg"
               alt=""
               aria-hidden="true"
               style={{
