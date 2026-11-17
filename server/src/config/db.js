@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 // Cached connection for Serverless environments (Vercel) to prevent connection leaks
 let cachedConn = null;
 let cachedPromise = null;
+export let lastConnectionError = null;
 
 export async function connectDB() {
   if (cachedConn && mongoose.connection.readyState === 1) {
@@ -26,11 +27,13 @@ export async function connectDB() {
     })
     .then((conn) => {
       cachedConn = conn;
+      lastConnectionError = null;
       console.log(`[CRC Database] MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
       return conn;
     })
     .catch((err) => {
       cachedPromise = null;
+      lastConnectionError = err.message;
       console.error(`[CRC Database] Connection warning: ${err.message}`);
       console.log('[CRC Database] Running with memory fallback for inquiry handling if DB is unavailable.');
       return null;

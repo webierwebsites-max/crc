@@ -5,10 +5,15 @@ import { connectDB } from '../config/db.js';
 const router = Router();
 
 router.get('/health', async (req, res) => {
+  let dbError = null;
   if (mongoose.connection.readyState !== 1) {
     try {
-      await connectDB();
+      const conn = await connectDB();
+      if (!conn) {
+        dbError = 'connectDB returned null (fallback active)';
+      }
     } catch (err) {
+      dbError = err.message;
       console.warn('[Health Check DB Notice]', err.message);
     }
   }
@@ -32,6 +37,9 @@ router.get('/health', async (req, res) => {
     database: {
       state: statusMap[dbStatus] || 'unknown',
       connected: dbStatus === 1,
+      hasUri: Boolean(process.env.MONGODB_URI),
+      uriPrefix: process.env.MONGODB_URI ? process.env.MONGODB_URI.slice(0, 15) : null,
+      error: dbError,
     },
     performance: {
       memoryUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,

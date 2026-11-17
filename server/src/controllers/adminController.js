@@ -10,6 +10,7 @@ import { BookingRequest } from '../models/BookingRequest.js';
 import { CmsContent } from '../models/CmsContent.js';
 import { DEFAULT_CMS_CONTENT } from '../data/cmsDefaultData.js';
 import { inMemoryInquiries, inMemoryEstimates, inMemoryBookings } from '../data/inMemoryStore.js';
+import { connectDB } from '../config/db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -191,6 +192,7 @@ export const adminVerify = async (req, res) => {
 
 export const getDashboardStats = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) await connectDB();
     const isMongo = mongoose.connection.readyState === 1;
 
     let inquiries = [];
@@ -287,6 +289,7 @@ export const getDashboardStats = async (req, res) => {
 
 export const getInquiries = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) await connectDB();
     const { status, category, search, page = 1, limit = 50 } = req.query;
     const isMongo = mongoose.connection.readyState === 1;
 
@@ -440,6 +443,7 @@ export const exportInquiriesCsv = async (req, res) => {
 
 export const getEstimates = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) await connectDB();
     const isMongo = mongoose.connection.readyState === 1;
     const estimates = isMongo
       ? await Estimate.find().sort({ createdAt: -1 }).limit(100).lean()
@@ -454,6 +458,7 @@ export const getEstimates = async (req, res) => {
 
 export const getBookings = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) await connectDB();
     const isMongo = mongoose.connection.readyState === 1;
     const bookings = isMongo
       ? await BookingRequest.find().sort({ createdAt: -1 }).limit(100).lean()
@@ -492,6 +497,10 @@ export const updateBookingStatus = async (req, res) => {
 
 export const getCmsContent = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
+
     // 1. Return instantaneous in-memory cached CMS payload if warm
     if (cachedCmsPayload && cachedCmsEtag) {
       const clientEtag = req.headers['if-none-match'];
@@ -530,6 +539,10 @@ export const getCmsContent = async (req, res) => {
 
 export const updateCmsContent = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
+
     const updates = req.body;
     const isMongo = mongoose.connection.readyState === 1;
 
@@ -571,6 +584,7 @@ export const updateCmsContent = async (req, res) => {
 
 export const getMediaLibrary = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) await connectDB();
     const isMongo = mongoose.connection.readyState === 1;
     let mediaList = [];
 
@@ -590,6 +604,7 @@ export const getMediaLibrary = async (req, res) => {
 
 export const addMediaAsset = async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) await connectDB();
     const { title, url, category = 'general' } = req.body;
     if (!title || !url) {
       return res.status(400).json({ success: false, error: 'Asset title and URL path are required.' });
