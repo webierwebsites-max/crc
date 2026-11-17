@@ -50,4 +50,32 @@ router.get('/health', async (req, res) => {
   });
 });
 
+router.get('/debug/db', async (req, res) => {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    return res.status(500).json({ success: false, error: 'process.env.MONGODB_URI is undefined' });
+  }
+
+  try {
+    const conn = await mongoose.createConnection(uri, {
+      serverSelectionTimeoutMS: 10000,
+    }).asPromise();
+    const isReady = conn.readyState === 1;
+    await conn.close();
+    return res.json({
+      success: true,
+      connected: isReady,
+      host: conn.host,
+      name: conn.name,
+    });
+  } catch (err) {
+    return res.json({
+      success: false,
+      message: err.message,
+      name: err.name,
+      reason: err.reason,
+    });
+  }
+});
+
 export default router;
