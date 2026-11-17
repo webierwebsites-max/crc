@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { connectDB } from '../config/db.js';
+import { connectDB, lastConnectionError } from '../config/db.js';
 
 const router = Router();
 
@@ -10,7 +10,7 @@ router.get('/health', async (req, res) => {
     try {
       const conn = await connectDB();
       if (!conn) {
-        dbError = 'connectDB returned null (fallback active)';
+        dbError = lastConnectionError || 'connectDB returned null';
       }
     } catch (err) {
       dbError = err.message;
@@ -39,7 +39,7 @@ router.get('/health', async (req, res) => {
       connected: dbStatus === 1,
       hasUri: Boolean(process.env.MONGODB_URI),
       uriPrefix: process.env.MONGODB_URI ? process.env.MONGODB_URI.slice(0, 15) : null,
-      error: dbError,
+      error: lastConnectionError || dbError,
     },
     performance: {
       memoryUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
