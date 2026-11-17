@@ -12,6 +12,20 @@ function generateReferenceId(prefix: 'INQ' | 'BKG'): string {
 const STORAGE_INQUIRIES_KEY = 'crc_stored_inquiries';
 const STORAGE_BOOKINGS_KEY = 'crc_stored_bookings';
 
+function resolveApiBase(): string {
+  const envUrl = (
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    ''
+  ).trim();
+
+  if (envUrl) {
+    const clean = envUrl.replace(/\/+$/, '');
+    return clean.endsWith('/api') ? clean : `${clean}/api`;
+  }
+  return '/api';
+}
+
 function persistLocally(key: string, item: any) {
   try {
     const existingRaw = localStorage.getItem(key);
@@ -62,7 +76,7 @@ export async function submitInquiry(payload: InquiryPayload): Promise<InquiryRes
 
   // Optional background sync if backend is running, without blocking or erroring
   try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    const apiBase = resolveApiBase();
     fetch(`${apiBase}/inquiries`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -102,7 +116,7 @@ export async function submitBookingRequest(payload: BookingPayload): Promise<Boo
 
   // Optional background sync if backend is running
   try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    const apiBase = resolveApiBase();
     fetch(`${apiBase}/bookings/request`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -224,7 +238,7 @@ export async function calculateEstimateAPI(
   payload: EstimatorCalculationPayload
 ): Promise<{ success: boolean; data?: EstimatorCalculationResult; error?: string }> {
   try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/estimator/calculate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -245,7 +259,7 @@ export async function saveEstimateAPI(
   payload: SaveEstimatePayload
 ): Promise<{ success: boolean; estimateReference?: string; error?: string }> {
   try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/estimator/save`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

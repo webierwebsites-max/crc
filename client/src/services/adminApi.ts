@@ -313,7 +313,23 @@ export interface CmsContentData {
 
 const TOKEN_KEY = 'crc_admin_token';
 const USER_KEY = 'crc_admin_user';
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+
+// Dynamically resolve API URL supporting both VITE_API_URL and VITE_API_BASE_URL
+function resolveApiBase(): string {
+  const envUrl = (
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    ''
+  ).trim();
+
+  if (envUrl) {
+    const clean = envUrl.replace(/\/+$/, '');
+    return clean.endsWith('/api') ? clean : `${clean}/api`;
+  }
+  return '/api';
+}
+
+const API_BASE = resolveApiBase();
 
 export function getStoredAdminToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -344,13 +360,24 @@ function getAuthHeaders(): HeadersInit {
 
 export async function adminLoginApi(email: string, password: string): Promise<{ success: boolean; user?: AdminUser; error?: string }> {
   try {
-    const res = await fetch(`${API_BASE}/admin/login`, {
+    const targetUrl = `${API_BASE}/admin/login`;
+    const res = await fetch(targetUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
 
-    const data = await res.json();
+    const text = await res.text();
+    let data: any = {};
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        error: `Server responded with status ${res.status}. Expected JSON response from API endpoint (${targetUrl}).`,
+      };
+    }
+
     if (!res.ok || !data.success) {
       return { success: false, error: data.error || 'Authentication failed' };
     }
