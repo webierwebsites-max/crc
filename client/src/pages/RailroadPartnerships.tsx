@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Send,
   CheckCircle2,
@@ -6,6 +7,7 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
+  Globe,
 } from 'lucide-react';
 import {
   IconPhone,
@@ -329,6 +331,38 @@ export const RailroadPartnerships: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+
+          {/* Interactive Site Selection Tool CTA Banner */}
+          <div
+            style={{
+              marginTop: '2.5rem',
+              padding: '1.75rem 2rem',
+              backgroundColor: '#FAF9F7',
+              border: '1.5px solid #EADBCC',
+              borderRadius: '8px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1.5rem',
+            }}
+          >
+            <div style={{ maxWidth: '640px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                <Globe size={18} style={{ color: '#AA2E1F' }} />
+                <strong style={{ fontSize: '1.05rem', color: '#0A0A09', fontWeight: 800 }}>
+                  Interactive Site Selection &amp; Google Earth Siding Explorer
+                </strong>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.90rem', color: '#475569', lineHeight: 1.6 }}>
+                Evaluate prospective rail-served properties, explore high-resolution satellite imagery, measure spur track footage, and identify nearby Class I infrastructure corridors.
+              </p>
+            </div>
+            <Link to="/site-selection" className="btn btn-primary" style={{ flexShrink: 0 }}>
+              Launch Site Selection Tool
+              <ArrowRight size={16} />
+            </Link>
           </div>
         </div>
       </section>

@@ -51,6 +51,7 @@ export const Header: React.FC = () => {
     { path: '/railcar-leasing', label: 'Railcar Leasing' },
     { path: '/cost-estimator', label: 'Cost Estimator' },
     { path: '/railcar-viewer', label: '3D Viewer' },
+    { path: '/site-selection', label: 'Site Selection' },
     { path: '/railroad-partnerships', label: 'Railroad Partnerships' },
   ];
 

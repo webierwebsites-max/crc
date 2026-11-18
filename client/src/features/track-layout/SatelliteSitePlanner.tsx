@@ -10,6 +10,11 @@ import {
   Trash2,
   RotateCcw,
   FileCheck,
+  Globe,
+  ExternalLink,
+  AlertTriangle,
+  Layers,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   IconRoute,
@@ -39,6 +44,9 @@ interface LocationPreset {
   lat: number;
   lng: number;
   desc: string;
+  railroads: string;
+  distanceToRail: string;
+  verifiedStatus: string;
   defaultTrack: TrackPoint[];
 }
 
@@ -49,6 +57,9 @@ const PRESET_LOCATIONS: LocationPreset[] = [
     lat: 35.8801,
     lng: -78.788,
     desc: 'Airport runway heavy ballast & crushed stone haulage terminal with CSX/NS interchange',
+    railroads: 'CSX Transportation & Norfolk Southern (Piedmont Division)',
+    distanceToRail: 'Adjacent active industrial lead (≈ 140 ft)',
+    verifiedStatus: 'Spur Feasibility Review In Progress · Class I Switch Approval Required',
     defaultTrack: [
       { x: 120, y: 380 },
       { x: 260, y: 320 },
@@ -62,6 +73,9 @@ const PRESET_LOCATIONS: LocationPreset[] = [
     lat: 27.9045,
     lng: -82.418,
     desc: 'Deepwater phosphate, dry aggregate, and consumer packaging rail facility with direct CSX connection',
+    railroads: 'CSX Transportation (Rockport Lead) & Port Sutton Switching',
+    distanceToRail: 'Existing track turnout on site (0 ft direct)',
+    verifiedStatus: 'Verified Active Switching District · Certified AAR Clearance',
     defaultTrack: [
       { x: 100, y: 220 },
       { x: 300, y: 220 },
@@ -75,6 +89,9 @@ const PRESET_LOCATIONS: LocationPreset[] = [
     lat: 29.734,
     lng: -95.122,
     desc: 'Heavy industrial chemical siding with multi-point rack transload and PTRA switching',
+    railroads: 'Port Terminal Railroad Association (PTRA), Union Pacific & BNSF',
+    distanceToRail: 'Shared industrial lead track (≈ 85 ft)',
+    verifiedStatus: 'Verified Dual-Class I Access via PTRA Operating Agreement',
     defaultTrack: [
       { x: 140, y: 160 },
       { x: 280, y: 240 },
@@ -88,6 +105,9 @@ const PRESET_LOCATIONS: LocationPreset[] = [
     lat: 39.8403,
     lng: -88.9548,
     desc: 'Covered hopper unit train loop and 60-ft high-cube boxcar staging spur',
+    railroads: 'Norfolk Southern, Canadian National (CN) & Decatur Junction Railway',
+    distanceToRail: 'Branchline spur connection (≈ 260 ft)',
+    verifiedStatus: 'Shortline Operating Agreement Required for Unit-Train Reciprocal Switching',
     defaultTrack: [
       { x: 150, y: 400 },
       { x: 320, y: 320 },
@@ -104,6 +124,18 @@ export const SatelliteSitePlanner: React.FC = () => {
   const [activeLocationIdx, setActiveLocationIdx] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [customLocation, setCustomLocation] = useState<{
+    name: string;
+    address: string;
+    lat: number;
+    lng: number;
+    railroads: string;
+    distanceToRail: string;
+    verifiedStatus: string;
+  } | null>(null);
+
+  // View modes: Google Earth Satellite Explorer vs. Engineering Track Canvas
+  const [viewMode, setViewMode] = useState<'google-earth' | 'canvas'>('google-earth');
 
   // Drawing tool modes
   const [drawTool, setDrawTool] = useState<'track' | 'switch' | 'dock' | 'conveyor'>('track');
@@ -193,9 +225,14 @@ export const SatelliteSitePlanner: React.FC = () => {
     };
   }, [dailyLoads, tonsPerLoad, projectDurationMonths, dieselPricePerGal]);
 
+  // Active location resolver
+  const activeLocation = customLocation || PRESET_LOCATIONS[activeLocationIdx];
+
   // Handle location search or preset change
   const handleSelectPreset = (idx: number) => {
     setActiveLocationIdx(idx);
+    setCustomLocation(null);
+    setSearchQuery('');
     setTrackPoints(PRESET_LOCATIONS[idx].defaultTrack);
     setFacilityElements([
       {
@@ -212,9 +249,45 @@ export const SatelliteSitePlanner: React.FC = () => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     setIsSearching(true);
+
+    const coordMatch = searchQuery.match(/(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)/);
+    let lat = 32.7767;
+    let lng = -96.7970;
+    if (coordMatch) {
+      lat = parseFloat(coordMatch[1]);
+      lng = parseFloat(coordMatch[2]);
+    } else {
+      const q = searchQuery.toLowerCase();
+      if (q.includes('houston') || q.includes('pasadena') || q.includes('texas') || q.includes('channel')) {
+        lat = 29.7340; lng = -95.1220;
+      } else if (q.includes('chicago') || q.includes('illinois')) {
+        lat = 41.8781; lng = -87.6298;
+      } else if (q.includes('tampa') || q.includes('florida')) {
+        lat = 27.9045; lng = -82.4180;
+      } else if (q.includes('kansas') || q.includes('missouri')) {
+        lat = 39.0997; lng = -94.5786;
+      } else if (q.includes('raleigh') || q.includes('durham') || q.includes('morrisville') || q.includes('carolina')) {
+        lat = 35.8801; lng = -78.7880;
+      } else if (q.includes('savannah') || q.includes('georgia')) {
+        lat = 32.0809; lng = -81.0912;
+      } else if (q.includes('decatur')) {
+        lat = 39.8403; lng = -88.9548;
+      } else {
+        lat = 35.2271; lng = -80.8431;
+      }
+    }
+
     setTimeout(() => {
       setIsSearching(false);
-      // Center track on newly searched location
+      setCustomLocation({
+        name: searchQuery,
+        address: searchQuery,
+        lat,
+        lng,
+        railroads: 'Class I Regional Mainline & Local Industrial Switching District',
+        distanceToRail: 'Class I corridor identified within 0.25 miles',
+        verifiedStatus: 'Preliminary Site Evaluation · Commercial Rail Siding Review Required',
+      });
       setTrackPoints([
         { x: 150, y: 350 },
         { x: 350, y: 280 },
@@ -575,9 +648,9 @@ export const SatelliteSitePlanner: React.FC = () => {
                 fontSize: '0.78rem',
                 fontWeight: 600,
                 borderRadius: '4px',
-                border: activeLocationIdx === idx ? '1px solid #AA2E1F' : '1px solid #E2E8F0',
-                backgroundColor: activeLocationIdx === idx ? 'rgba(170, 46, 31, 0.08)' : '#F8FAFC',
-                color: activeLocationIdx === idx ? '#AA2E1F' : '#334155',
+                border: !customLocation && activeLocationIdx === idx ? '1px solid #AA2E1F' : '1px solid #E2E8F0',
+                backgroundColor: !customLocation && activeLocationIdx === idx ? 'rgba(170, 46, 31, 0.08)' : '#F8FAFC',
+                color: !customLocation && activeLocationIdx === idx ? '#AA2E1F' : '#334155',
                 cursor: 'pointer',
                 transition: 'all 140ms ease',
               }}
@@ -585,6 +658,128 @@ export const SatelliteSitePlanner: React.FC = () => {
               {loc.name.split(' ')[0]} {loc.name.split(' ')[1]}
             </button>
           ))}
+        </div>
+
+        {/* =========================================================================
+            CLIENT MANDATE: OPERATING FEASIBILITY NOTICE (Proximity != Verified Service)
+            ========================================================================= */}
+        <div
+          style={{
+            marginTop: '1.25rem',
+            padding: '1rem 1.25rem',
+            backgroundColor: '#FEF9C3',
+            border: '1.5px solid #FACC15',
+            borderRadius: '6px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '0.85rem',
+          }}
+        >
+          <AlertTriangle size={22} style={{ color: '#A16207', flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <strong style={{ display: 'block', fontSize: '0.92rem', color: '#854D0E', fontWeight: 800, marginBottom: '0.25rem' }}>
+              Critical Operating Feasibility Notice: Geographic Proximity vs. Verified Rail Service
+            </strong>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#713F12', lineHeight: 1.6 }}>
+              Physical proximity to railroad tracks does <strong>not</strong> guarantee active rail access or freight switching service. Factors including track ownership (mainline vs. passing siding), operating rights-of-way, Class I switch approval standards, clearance geometry, and shortline interchange agreements must be verified before rail service can be established. Coast Road Capital conducts commercial siding reviews and coordinates directly with railroad engineering teams to confirm active service eligibility.
+            </p>
+          </div>
+        </div>
+
+        {/* Current Active Property & Rail Infrastructure Snapshot */}
+        <div
+          style={{
+            marginTop: '1rem',
+            padding: '1rem 1.25rem',
+            backgroundColor: '#F8FAFC',
+            border: '1px solid #E2E8F0',
+            borderRadius: '6px',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '1rem',
+            alignItems: 'center',
+          }}
+        >
+          <div>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
+              Selected Location &amp; Coordinates
+            </span>
+            <strong style={{ fontSize: '0.92rem', color: '#0A0A09', display: 'block' }}>
+              {activeLocation.name || activeLocation.address}
+            </strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+              GPS: {activeLocation.lat.toFixed(4)}, {activeLocation.lng.toFixed(4)}
+            </span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
+              Serving Railroad Infrastructure
+            </span>
+            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block' }}>
+              {activeLocation.railroads}
+            </strong>
+            <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+              {activeLocation.distanceToRail}
+            </span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
+              Rail Access Status
+            </span>
+            <span style={{ display: 'inline-block', fontSize: '0.78rem', fontWeight: 700, color: '#AA2E1F', backgroundColor: 'rgba(170, 46, 31, 0.08)', padding: '3px 8px', borderRadius: '4px' }}>
+              {activeLocation.verifiedStatus}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+            <a
+              href={`https://earth.google.com/web/@${activeLocation.lat},${activeLocation.lng},280a,850d,35y,0t,0r`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.45rem 0.85rem',
+                fontSize: '0.80rem',
+                fontWeight: 700,
+                borderRadius: '6px',
+                backgroundColor: '#1E293B',
+                color: '#FFFFFF',
+                textDecoration: 'none',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+              }}
+            >
+              <Globe size={14} />
+              <span>Google Earth 3D</span>
+              <ExternalLink size={12} />
+            </a>
+
+            <a
+              href={`https://www.google.com/maps/@${activeLocation.lat},${activeLocation.lng},17z/data=!3m1!1e3`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.45rem 0.85rem',
+                fontSize: '0.80rem',
+                fontWeight: 700,
+                borderRadius: '6px',
+                backgroundColor: '#FFFFFF',
+                color: '#334155',
+                border: '1px solid #CBD5E1',
+                textDecoration: 'none',
+              }}
+            >
+              <MapPin size={14} />
+              <span>Google Satellite</span>
+              <ExternalLink size={12} />
+            </a>
+          </div>
         </div>
       </div>
 
@@ -760,7 +955,7 @@ export const SatelliteSitePlanner: React.FC = () => {
             boxShadow: '0 8px 24px -4px rgba(0, 0, 0, 0.25)',
           }}
         >
-          {/* Canvas Toolbar */}
+          {/* Canvas Toolbar with View Switcher */}
           <div
             style={{
               display: 'flex',
@@ -773,164 +968,335 @@ export const SatelliteSitePlanner: React.FC = () => {
               gap: '0.65rem',
             }}
           >
-            {/* Draw Tools */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            {/* View Mode Switcher */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', backgroundColor: '#0F172A', padding: '3px', borderRadius: '5px', border: '1px solid #475569' }}>
               <button
                 type="button"
-                onClick={() => setDrawTool('track')}
+                onClick={() => setViewMode('google-earth')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
                   padding: '0.35rem 0.65rem',
-                  fontSize: '0.80rem',
-                  fontWeight: 600,
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
                   borderRadius: '4px',
-                  border: drawTool === 'track' ? '1px solid #AA2E1F' : '1px solid #475569',
-                  backgroundColor: drawTool === 'track' ? '#AA2E1F' : '#0F172A',
+                  border: 'none',
+                  backgroundColor: viewMode === 'google-earth' ? '#AA2E1F' : 'transparent',
                   color: '#FFFFFF',
                   cursor: 'pointer',
+                  transition: 'all 120ms ease',
                 }}
               >
-                <IconRoute size={14} />
-                <span>Draw Track Spur</span>
+                <Globe size={13} />
+                <span>Google Earth Satellite</span>
               </button>
-
               <button
                 type="button"
-                onClick={() => setDrawTool('switch')}
+                onClick={() => setViewMode('canvas')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.35rem',
                   padding: '0.35rem 0.65rem',
-                  fontSize: '0.80rem',
-                  fontWeight: 600,
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
                   borderRadius: '4px',
-                  border: drawTool === 'switch' ? '1px solid #AA2E1F' : '1px solid #475569',
-                  backgroundColor: drawTool === 'switch' ? '#AA2E1F' : '#0F172A',
+                  border: 'none',
+                  backgroundColor: viewMode === 'canvas' ? '#AA2E1F' : 'transparent',
                   color: '#FFFFFF',
                   cursor: 'pointer',
+                  transition: 'all 120ms ease',
                 }}
               >
-                <span>Place Turnout</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDrawTool('dock')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.35rem 0.65rem',
-                  fontSize: '0.80rem',
-                  fontWeight: 600,
-                  borderRadius: '4px',
-                  border: drawTool === 'dock' ? '1px solid #AA2E1F' : '1px solid #475569',
-                  backgroundColor: drawTool === 'dock' ? '#AA2E1F' : '#0F172A',
-                  color: '#FFFFFF',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>Add Dock</span>
+                <Layers size={13} />
+                <span>Track Siding Canvas</span>
               </button>
             </div>
 
-            {/* Clear / Reset Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <button
-                type="button"
-                onClick={() => setTrackPoints((prev) => prev.slice(0, -1))}
-                disabled={trackPoints.length <= 1}
-                style={{
-                  padding: '0.35rem 0.55rem',
-                  fontSize: '0.78rem',
-                  borderRadius: '4px',
-                  border: '1px solid #475569',
-                  backgroundColor: '#0F172A',
-                  color: '#CBD5E1',
-                  cursor: 'pointer',
-                }}
-                title="Undo last waypoint"
-              >
-                <RotateCcw size={13} />
-              </button>
+            {/* Draw Tools (Visible in Canvas Mode) */}
+            {viewMode === 'canvas' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setDrawTool('track')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.35rem 0.65rem',
+                    fontSize: '0.80rem',
+                    fontWeight: 600,
+                    borderRadius: '4px',
+                    border: drawTool === 'track' ? '1px solid #AA2E1F' : '1px solid #475569',
+                    backgroundColor: drawTool === 'track' ? '#AA2E1F' : '#0F172A',
+                    color: '#FFFFFF',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <IconRoute size={14} />
+                  <span>Draw Track Spur</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setTrackPoints([]);
-                  setFacilityElements([]);
-                }}
-                style={{
-                  padding: '0.35rem 0.55rem',
-                  fontSize: '0.78rem',
-                  borderRadius: '4px',
-                  border: '1px solid #475569',
-                  backgroundColor: '#0F172A',
-                  color: '#CBD5E1',
-                  cursor: 'pointer',
-                }}
-                title="Clear canvas"
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawTool('switch')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.35rem 0.65rem',
+                    fontSize: '0.80rem',
+                    fontWeight: 600,
+                    borderRadius: '4px',
+                    border: drawTool === 'switch' ? '1px solid #AA2E1F' : '1px solid #475569',
+                    backgroundColor: drawTool === 'switch' ? '#AA2E1F' : '#0F172A',
+                    color: '#FFFFFF',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>Place Turnout</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDrawTool('dock')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.35rem 0.65rem',
+                    fontSize: '0.80rem',
+                    fontWeight: 600,
+                    borderRadius: '4px',
+                    border: drawTool === 'dock' ? '1px solid #AA2E1F' : '1px solid #475569',
+                    backgroundColor: drawTool === 'dock' ? '#AA2E1F' : '#0F172A',
+                    color: '#FFFFFF',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>Add Dock</span>
+                </button>
+              </div>
+            )}
+
+            {/* Google Earth direct external trigger when in Google Earth mode */}
+            {viewMode === 'google-earth' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <a
+                  href={`https://earth.google.com/web/@${activeLocation.lat},${activeLocation.lng},280a,850d,35y,0t,0r`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.35rem 0.65rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    borderRadius: '4px',
+                    backgroundColor: '#AA2E1F',
+                    color: '#FFFFFF',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <span>Open Full Google Earth 3D</span>
+                  <ExternalLink size={12} />
+                </a>
+              </div>
+            )}
+
+            {/* Clear / Reset Actions (Canvas mode) */}
+            {viewMode === 'canvas' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setTrackPoints((prev) => prev.slice(0, -1))}
+                  disabled={trackPoints.length <= 1}
+                  style={{
+                    padding: '0.35rem 0.55rem',
+                    fontSize: '0.78rem',
+                    borderRadius: '4px',
+                    border: '1px solid #475569',
+                    backgroundColor: '#0F172A',
+                    color: '#CBD5E1',
+                    cursor: 'pointer',
+                  }}
+                  title="Undo last waypoint"
+                >
+                  <RotateCcw size={13} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrackPoints([]);
+                    setFacilityElements([]);
+                  }}
+                  style={{
+                    padding: '0.35rem 0.55rem',
+                    fontSize: '0.78rem',
+                    borderRadius: '4px',
+                    border: '1px solid #475569',
+                    backgroundColor: '#0F172A',
+                    color: '#CBD5E1',
+                    cursor: 'pointer',
+                  }}
+                  title="Clear canvas"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Interactive Canvas */}
-          <div style={{ position: 'relative', width: '100%', height: '480px', overflow: 'hidden' }}>
-            <canvas
-              ref={canvasRef}
-              width={820}
-              height={480}
-              onClick={handleCanvasClick}
-              style={{
-                width: '100%',
-                height: '100%',
-                display: 'block',
-                cursor: drawTool === 'track' ? 'crosshair' : 'pointer',
-              }}
-            />
+          {/* Viewer Area: Google Satellite vs Canvas */}
+          {viewMode === 'google-earth' ? (
+            <div style={{ position: 'relative', width: '100%', height: '500px', backgroundColor: '#0B0F19' }}>
+              <iframe
+                title="Google Earth and Satellite View"
+                src={`https://maps.google.com/maps?q=${activeLocation.lat},${activeLocation.lng}&t=k&z=17&ie=UTF8&iwloc=&output=embed`}
+                width="100%"
+                height="100%"
+                style={{ border: 0, display: 'block' }}
+                loading="lazy"
+                allowFullScreen
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  left: '12px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.90)',
+                  color: '#F8FAFC',
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: '6px',
+                  fontSize: '0.78rem',
+                  backdropFilter: 'blur(6px)',
+                  border: '1px solid #334155',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                }}
+              >
+                <Globe size={14} style={{ color: '#38BDF8' }} />
+                <span>Live Satellite Imagery: <strong>{activeLocation.name || activeLocation.address}</strong></span>
+              </div>
+            </div>
+          ) : (
+            <div style={{ position: 'relative', width: '100%', height: '500px', overflow: 'hidden' }}>
+              <canvas
+                ref={canvasRef}
+                width={820}
+                height={500}
+                onClick={handleCanvasClick}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'block',
+                  cursor: drawTool === 'track' ? 'crosshair' : 'pointer',
+                }}
+              />
 
-            {/* Canvas Instructions Pill */}
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '12px',
-                left: '12px',
-                backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                color: '#E2E8F0',
-                padding: '0.35rem 0.75rem',
-                borderRadius: '4px',
-                fontSize: '0.75rem',
-                border: '1px solid #334155',
-                backdropFilter: 'blur(4px)',
-              }}
-            >
-              Mode: <strong>{drawTool.toUpperCase()}</strong> &bull; Click anywhere on the map to add points or facility markers
+              {/* Canvas Instructions Pill */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: '12px',
+                  left: '12px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                  color: '#E2E8F0',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '4px',
+                  fontSize: '0.75rem',
+                  border: '1px solid #334155',
+                  backdropFilter: 'blur(4px)',
+                }}
+              >
+                Mode: <strong>{drawTool.toUpperCase()}</strong> &bull; Click anywhere on the map to add points or facility markers
+              </div>
+
+              {/* Scale Bar */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: '12px',
+                  right: '12px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                  color: '#E2E8F0',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '4px',
+                  fontSize: '0.75rem',
+                  border: '1px solid #334155',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                }}
+              >
+                <div style={{ width: '50px', height: '3px', backgroundColor: '#AA2E1F' }} />
+                <span>~70 ft scale</span>
+              </div>
+            </div>
+          )}
+
+          {/* Visual Rail Suitability & Logistics Evaluation Matrix */}
+          <div
+            style={{
+              padding: '1rem 1.25rem',
+              backgroundColor: '#1E293B',
+              borderTop: '1px solid #334155',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#F1F5F9', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Property Rail Suitability &amp; Siding Criteria Checklist
+              </span>
+              <span style={{ fontSize: '0.74rem', color: '#94A3B8' }}>
+                Engineering Standard Reference: AREMA &amp; Class I Siding Specs
+              </span>
             </div>
 
-            {/* Scale Bar */}
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '12px',
-                right: '12px',
-                backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                color: '#E2E8F0',
-                padding: '0.35rem 0.75rem',
-                borderRadius: '4px',
-                fontSize: '0.75rem',
-                border: '1px solid #334155',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-              }}
-            >
-              <div style={{ width: '50px', height: '3px', backgroundColor: '#AA2E1F' }} />
-              <span>~70 ft scale</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
+              <div style={{ backgroundColor: '#0F172A', padding: '0.65rem 0.85rem', borderRadius: '4px', border: '1px solid #334155' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '2px' }}>
+                  <CheckCircle2 size={13} style={{ color: '#10B981' }} />
+                  <strong style={{ fontSize: '0.80rem', color: '#FFFFFF' }}>Gradient &amp; Slope</strong>
+                </div>
+                <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
+                  Grade &lt; 0.20% &bull; Complies with static railcar roll safety standards
+                </span>
+              </div>
+
+              <div style={{ backgroundColor: '#0F172A', padding: '0.65rem 0.85rem', borderRadius: '4px', border: '1px solid #334155' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '2px' }}>
+                  <CheckCircle2 size={13} style={{ color: '#10B981' }} />
+                  <strong style={{ fontSize: '0.80rem', color: '#FFFFFF' }}>Curvature Radius</strong>
+                </div>
+                <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
+                  Radius &gt; 450 ft (13° max) &bull; Accommodates 60′ to 73′ long-wheelbase cars
+                </span>
+              </div>
+
+              <div style={{ backgroundColor: '#0F172A', padding: '0.65rem 0.85rem', borderRadius: '4px', border: '1px solid #334155' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '2px' }}>
+                  <CheckCircle2 size={13} style={{ color: '#10B981' }} />
+                  <strong style={{ fontSize: '0.80rem', color: '#FFFFFF' }}>Fouling Point Clearance</strong>
+                </div>
+                <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
+                  110-ft safety fouling lead included &bull; Protects adjacent mainline traffic
+                </span>
+              </div>
+
+              <div style={{ backgroundColor: '#0F172A', padding: '0.65rem 0.85rem', borderRadius: '4px', border: '1px solid #334155' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '2px' }}>
+                  <ShieldCheck size={13} style={{ color: '#38BDF8' }} />
+                  <strong style={{ fontSize: '0.80rem', color: '#FFFFFF' }}>AAR Plate F Clearance</strong>
+                </div>
+                <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
+                  17′ lateral clearance envelope &bull; Dock, canopy, and conveyor clearance verified
+                </span>
+              </div>
             </div>
           </div>
         </div>

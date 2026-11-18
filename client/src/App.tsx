@@ -75,6 +75,8 @@ export const App: React.FC = () => {
               <Route path="/railroad-partnerships" element={<RailroadPartnerships />} />
               <Route path="/partnerships" element={<Navigate to="/railroad-partnerships" replace />} />
               <Route path="/track-layout" element={<TrackLayout />} />
+              <Route path="/site-selection" element={<TrackLayout />} />
+              <Route path="/site-planner" element={<Navigate to="/site-selection" replace />} />
               <Route path="/quote" element={<Quote />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/book-a-call" element={<BookCall />} />

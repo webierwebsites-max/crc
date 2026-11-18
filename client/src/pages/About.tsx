@@ -174,23 +174,37 @@ export const About: React.FC = () => {
                 boxShadow: '0 4px 16px -2px rgba(15, 23, 42, 0.05)',
               }}
             >
-              <p style={{ color: '#334155', fontSize: '1.05rem', lineHeight: 1.8, marginBottom: '1.35rem' }}>
+              <p style={{ color: '#334155', fontSize: '1.05rem', lineHeight: 1.8, marginBottom: '2rem' }}>
                 At Coast Road Capital, we believe the future of freight transportation should be built on transparency, trust, and opportunity. As a younger generation entering the industry, we recognize the growing disconnect between businesses and the transportation networks they depend on. Rising logistics costs, increasingly congested highways, and uncertainty surrounding freight service have left many businesses questioning their transportation options. For some, rail is no longer considered a realistic alternative, even when it may offer significant advantages.
               </p>
 
-              <div
-                style={{
-                  margin: '1.75rem 0',
-                  padding: '1.15rem 1.5rem',
-                  backgroundColor: '#FAF9F7',
-                  border: '1px solid #E2E8F0',
-                  borderRadius: '6px',
-                }}
-              >
-                <strong style={{ display: 'block', fontSize: '1.15rem', color: '#0A0A09', fontWeight: 800, marginBottom: '0.35rem' }}>
+              {/* Prominent Unboxed Highlight 1 */}
+              <div style={{ textAlign: 'center', margin: '2.5rem 0 1.25rem 0' }}>
+                <h3
+                  style={{
+                    fontSize: 'clamp(1.6rem, 2.8vw, 2.1rem)',
+                    color: '#0A0A09',
+                    fontWeight: 800,
+                    letterSpacing: '-0.02em',
+                    lineHeight: 1.25,
+                    margin: 0,
+                  }}
+                >
                   We want to change that.
-                </strong>
-                <p style={{ margin: 0, color: '#475569', fontSize: '0.98rem', lineHeight: 1.7 }}>
+                </h3>
+              </div>
+
+              {/* Prominent Unboxed Highlight 2 */}
+              <div style={{ textAlign: 'center', margin: '1rem auto 2.5rem auto', maxWidth: '720px' }}>
+                <p
+                  style={{
+                    fontSize: '1.2rem',
+                    color: '#1E293B',
+                    fontWeight: 700,
+                    lineHeight: 1.6,
+                    margin: 0,
+                  }}
+                >
                   Our objective is not to replace trucks, but to help rail and trucking work together where each makes the most sense.
                 </p>
               </div>

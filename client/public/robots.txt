@@ -1,9 +1,89 @@
 # Coast Road Capital - robots.txt
-# Ensure search engines can properly crawl all public pages
+# Configured for Standard Search Engines & AI-Powered Discovery Platforms
 
+# -----------------------------------------------------------------------------
+# Global Default Crawler Directive
+# -----------------------------------------------------------------------------
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /portal
+Disallow: /cms
 Disallow: /api/
 
-# Sitemap location for Google Search Console and Bing Webmaster
+# -----------------------------------------------------------------------------
+# Major Search Engine Crawlers (Google, Microsoft Bing, Yahoo, DuckDuckGo)
+# -----------------------------------------------------------------------------
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: Slurp
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: YandexBot
+Allow: /
+
+# -----------------------------------------------------------------------------
+# AI Search & Retrieval Crawlers (ChatGPT Search, Claude, Perplexity, Apple AI)
+# Explicitly ALLOW publicly accessible commercial logistics and railcar content
+# -----------------------------------------------------------------------------
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+# -----------------------------------------------------------------------------
+# XML Sitemap Declaration
+# -----------------------------------------------------------------------------
 Sitemap: https://coastroadcapital.com/sitemap.xml
+Sitemap: https://coastroadcapital.com/sitemap-equipment.xml

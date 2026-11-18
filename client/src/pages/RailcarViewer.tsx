@@ -2727,14 +2727,15 @@ export const RailcarViewer: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Bottom Canvas Controls: Loading Demo Launcher */}
+                {/* Bottom Canvas Controls: Loading Demo Launcher (Enlarged & Prominent) */}
                 <div
                   style={{
                     position: 'absolute',
-                    bottom: '1.25rem',
+                    bottom: '1.75rem',
                     left: '50%',
                     transform: 'translateX(-50%)',
-                    zIndex: 10,
+                    zIndex: 12,
+                    pointerEvents: 'auto',
                   }}
                 >
                   <button
@@ -2749,20 +2750,35 @@ export const RailcarViewer: React.FC = () => {
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.6rem 1.25rem',
-                      fontSize: '0.88rem',
-                      fontWeight: 700,
-                      borderRadius: '8px',
-                      border: simActive ? '1.5px solid #AA2E1F' : '1.5px solid #AA2E1F',
-                      backgroundColor: simActive ? '#AA2E1F' : '#FFFFFF',
-                      color: simActive ? '#FFFFFF' : '#AA2E1F',
+                      gap: '0.75rem',
+                      padding: '0.95rem 2.25rem',
+                      fontSize: '1.05rem',
+                      fontWeight: 800,
+                      borderRadius: '10px',
+                      border: '2px solid #AA2E1F',
+                      backgroundColor: simActive ? '#0A0A09' : '#AA2E1F',
+                      color: '#FFFFFF',
                       cursor: 'pointer',
-                      boxShadow: '0 4px 14px rgba(170, 46, 31, 0.18)',
-                      transition: 'all 150ms ease',
+                      boxShadow: simActive
+                        ? '0 8px 24px rgba(10, 10, 9, 0.45)'
+                        : '0 10px 28px rgba(170, 46, 31, 0.42)',
+                      letterSpacing: '0.01em',
+                      transition: 'all 200ms cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'scale(1.04)';
+                      e.currentTarget.style.boxShadow = simActive
+                        ? '0 12px 30px rgba(10, 10, 9, 0.55)'
+                        : '0 14px 34px rgba(170, 46, 31, 0.55)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'scale(1)';
+                      e.currentTarget.style.boxShadow = simActive
+                        ? '0 8px 24px rgba(10, 10, 9, 0.45)'
+                        : '0 10px 28px rgba(170, 46, 31, 0.42)';
                     }}
                   >
-                    {simActive ? <Pause size={15} /> : <Play size={15} />}
+                    {simActive ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
                     <span>{simActive ? 'Close Loading Simulation' : 'Launch Loading Demo'}</span>
                   </button>
                 </div>

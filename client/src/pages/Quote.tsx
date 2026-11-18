@@ -445,17 +445,47 @@ export const Quote: React.FC = () => {
                     </div>
 
                     <div className="form-group">
-                      <label className="form-label" htmlFor="quote-quantity">
-                        Estimated Number of Cars
-                      </label>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                        <label className="form-label" htmlFor="quote-quantity" style={{ margin: 0 }}>
+                          Estimated Number of Cars
+                        </label>
+                        <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                          Optional &bull; Sizing assistance available
+                        </span>
+                      </div>
                       <input
                         id="quote-quantity"
                         type="text"
                         className="form-control"
                         value={formData.quantity}
                         onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                        placeholder="e.g. 10 cars, 25-car unit set"
+                        placeholder="e.g. 10 cars, or select 'I\'m not sure' below"
                       />
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.5rem' }}>
+                        {["I'm not sure", '1–5 Cars', '5–10 Cars', '10–25 Cars', '25–50 Cars', '50+ Cars'].map((chip) => {
+                          const isSelected = formData.quantity === chip;
+                          return (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, quantity: chip })}
+                              style={{
+                                padding: '4px 10px',
+                                fontSize: '0.78rem',
+                                borderRadius: '4px',
+                                border: isSelected ? '1px solid #AA2E1F' : '1px solid #CBD5E1',
+                                backgroundColor: isSelected ? '#AA2E1F' : '#F8FAFC',
+                                color: isSelected ? '#FFFFFF' : '#334155',
+                                fontWeight: isSelected ? 700 : 500,
+                                cursor: 'pointer',
+                                transition: 'all 120ms ease',
+                              }}
+                            >
+                              {chip}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <div className="form-group">

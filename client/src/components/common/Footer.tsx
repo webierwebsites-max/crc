@@ -101,6 +101,16 @@ export const Footer: React.FC = () => {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/railcar-viewer" className="footer-nav-link">
+                    3D Railcar Viewer
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/site-selection" className="footer-nav-link">
+                    Site Selection Tool (Google Earth)
+                  </Link>
+                </li>
+                <li>
                   <Link to="/about" className="footer-nav-link">
                     About Us
                   </Link>

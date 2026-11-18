@@ -190,6 +190,12 @@ const RAILCAR_TYPE_OPTIONS = [
 
 const QUANTITY_OPTIONS = [
   {
+    value: "I'm not sure",
+    label: "I'm not sure",
+    detail: "Explore rail feasibility & capacity sizing with CRC",
+    badge: 'Flexible',
+  },
+  {
     value: '1–5 Cars',
     label: '1 – 5 Cars',
     detail: 'Spot & short-term surge',

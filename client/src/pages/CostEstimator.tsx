@@ -126,6 +126,11 @@ export const CostEstimator: React.FC = () => {
   const [leaseType, setLeaseType] = useState<'full' | 'net'>(initialLease);
   const [termId, setTermId] = useState<string>(initialTerm);
   const [quantity, setQuantity] = useState<number>(initialQty);
+  const [isUnsureQuantity, setIsUnsureQuantity] = useState<boolean>(() => {
+    if (!paramQuantity) return false;
+    const p = paramQuantity.toLowerCase();
+    return p.includes('unsure') || p.includes('not sure') || p.includes('unknown');
+  });
   const [regionId, setRegionId] = useState<string>('gulf-coast');
   const [copied, setCopied] = useState<boolean>(false);
   const [savedEstimateRef, setSavedEstimateRef] = useState<string | null>(null);
@@ -152,7 +157,13 @@ export const CostEstimator: React.FC = () => {
       setSelectedSizeIndex(idx);
     }
     if (paramQuantity) {
-      setQuantity(matchQuantity(paramQuantity));
+      const p = paramQuantity.toLowerCase();
+      if (p.includes('unsure') || p.includes('not sure') || p.includes('unknown')) {
+        setIsUnsureQuantity(true);
+      } else {
+        setIsUnsureQuantity(false);
+        setQuantity(matchQuantity(paramQuantity));
+      }
     }
     if (paramTerm) {
       setTermId(matchTermId(paramTerm));
@@ -261,17 +272,18 @@ export const CostEstimator: React.FC = () => {
 
   // Copy summary to clipboard
   const handleCopySummary = () => {
+    const qtyLabel = isUnsureQuantity ? "I'm not sure (Flexible Quantity)" : `${quantity} Car(s)`;
     const summary = `Coast Road Capital Railcar Lease Estimate:
 Equipment: ${currentCategory.name} - ${currentSize.name}
 Capacity: ${currentSize.capacity}
 Structure: ${leaseType === 'full' ? 'Full-Service Lease (Maintenance Included)' : 'Net Lease (Shipper Maintained)'}
 Term: ${termOption.name}
-Quantity: ${quantity} Car(s)
+Quantity: ${qtyLabel}
 Delivery Gateway: ${regionOption.name}
 Estimated Rate / Car: ${formatCur(calculation.minRate)} – ${formatCur(calculation.maxRate)} / month
-Estimated Total Fleet Cost: ${formatCur(calculation.totalMinMonthly)} – ${formatCur(calculation.totalMaxMonthly)} / month
-Annualized Fleet Budget: ${formatCur(calculation.totalMinAnnual)} – ${formatCur(calculation.totalMaxAnnual)} / year
-Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksReplacedMax} highway semi-trucks`;
+${isUnsureQuantity ? 'Fleet Commitment: Sized upon logistics throughput consultation' : `Estimated Total Fleet Cost: ${formatCur(calculation.totalMinMonthly)} – ${formatCur(calculation.totalMaxMonthly)} / month`}
+${isUnsureQuantity ? `Annualized Rate / Car: ${formatCur(calculation.minRate * 12)} – ${formatCur(calculation.maxRate * 12)} / year` : `Annualized Fleet Budget: ${formatCur(calculation.totalMinAnnual)} – ${formatCur(calculation.totalMaxAnnual)} / year`}
+Truckloads Replaced: ~${isUnsureQuantity ? currentCategory.truckloadEquivalent : `${calculation.trucksReplacedMin} to ${calculation.trucksReplacedMax}`} highway semi-trucks per railcar`;
 
     navigator.clipboard.writeText(summary);
     setCopied(true);
@@ -288,22 +300,22 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
       leaseType,
       termId,
       termName: termOption.name,
-      quantity,
+      quantity: isUnsureQuantity ? 1 : quantity,
       regionId,
       regionName: regionOption.name,
       rates: {
         minMonthlyPerCar: calculation.minRate,
         maxMonthlyPerCar: calculation.maxRate,
-        totalMinMonthly: calculation.totalMinMonthly,
-        totalMaxMonthly: calculation.totalMaxMonthly,
-        totalMinAnnual: calculation.totalMinAnnual,
-        totalMaxAnnual: calculation.totalMaxAnnual,
-        volumeDiscountPct: Math.round((1 - volumeDiscount) * 100),
+        totalMinMonthly: isUnsureQuantity ? calculation.minRate : calculation.totalMinMonthly,
+        totalMaxMonthly: isUnsureQuantity ? calculation.maxRate : calculation.totalMaxMonthly,
+        totalMinAnnual: isUnsureQuantity ? calculation.minRate * 12 : calculation.totalMinAnnual,
+        totalMaxAnnual: isUnsureQuantity ? calculation.maxRate * 12 : calculation.totalMaxAnnual,
+        volumeDiscountPct: isUnsureQuantity ? 0 : Math.round((1 - volumeDiscount) * 100),
       },
       metrics: {
-        trucksReplacedMin: calculation.trucksReplacedMin,
-        trucksReplacedMax: calculation.trucksReplacedMax,
-        totalPayloadTons: calculation.totalPayloadTons,
+        trucksReplacedMin: isUnsureQuantity ? Math.round(currentCategory.truckloadEquivalent) : calculation.trucksReplacedMin,
+        trucksReplacedMax: isUnsureQuantity ? Math.round(currentCategory.truckloadEquivalent) : calculation.trucksReplacedMax,
+        totalPayloadTons: isUnsureQuantity ? currentCategory.avgPayloadTons : calculation.totalPayloadTons,
       },
     };
 
@@ -321,20 +333,25 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
 
   // Direct transfer to quote page
   const handleTransferToQuote = () => {
+    const qtyText = isUnsureQuantity ? "I'm not sure" : `${quantity} car(s)`;
     const notesSummary = [
       `[Formal Estimate via CRC Cost Estimator${savedEstimateRef ? ` · Ref: ${savedEstimateRef}` : ''}]`,
       `• Equipment: ${currentCategory.name} — ${currentSize.name}`,
-      `• Fleet: ${quantity} car(s) | ${termOption.name} | ${leaseType === 'full' ? 'Full-Service' : 'Net'} Lease`,
+      `• Fleet: ${qtyText} | ${termOption.name} | ${leaseType === 'full' ? 'Full-Service' : 'Net'} Lease`,
       `• Est. Rate per Car: ${formatCur(calculation.minRate)} – ${formatCur(calculation.maxRate)} / month`,
-      `• Est. Fleet Total: ${formatCur(calculation.totalMinMonthly)} – ${formatCur(calculation.totalMaxMonthly)} / month`,
-      `• Annual Fleet Budget: ${formatCur(calculation.totalMinAnnual)} – ${formatCur(calculation.totalMaxAnnual)} / year`,
+      isUnsureQuantity
+        ? `• Fleet Commitment: Sized upon logistics review (${formatCur(calculation.minRate)}–${formatCur(calculation.maxRate)} baseline/car)`
+        : `• Est. Fleet Total: ${formatCur(calculation.totalMinMonthly)} – ${formatCur(calculation.totalMaxMonthly)} / month`,
+      isUnsureQuantity
+        ? `• Annualized Rate / Car: ${formatCur(calculation.minRate * 12)} – ${formatCur(calculation.maxRate * 12)} / year`
+        : `• Annual Fleet Budget: ${formatCur(calculation.totalMinAnnual)} – ${formatCur(calculation.totalMaxAnnual)} / year`,
       `• Interchange Delivery: ${regionOption.name}`,
     ].join('\n');
 
     const params = new URLSearchParams({
       category: currentCategory.name,
       config: currentSize.name,
-      quantity: quantity.toString(),
+      quantity: isUnsureQuantity ? "I'm not sure" : quantity.toString(),
       timing: termOption.name,
       leaseType: leaseType === 'full' ? 'Full-Service Lease' : 'Net Lease',
       notes: notesSummary,
@@ -613,11 +630,17 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                     <label className="sub-input-label" style={{ margin: 0 }}>Fleet Size (Number of Cars)</label>
                     <span className="quantity-count-badge">
-                      <strong>{quantity}</strong> {quantity === 1 ? 'Railcar' : 'Railcars'}
-                      {volumeDiscount < 1.0 && (
-                        <span className="volume-discount-pill">
-                          -{Math.round((1 - volumeDiscount) * 100)}% Volume Tier
-                        </span>
+                      {isUnsureQuantity ? (
+                        <strong style={{ color: '#AA2E1F' }}>I&apos;m not sure (Flexible)</strong>
+                      ) : (
+                        <>
+                          <strong>{quantity}</strong> {quantity === 1 ? 'Railcar' : 'Railcars'}
+                          {volumeDiscount < 1.0 && (
+                            <span className="volume-discount-pill">
+                              -{Math.round((1 - volumeDiscount) * 100)}% Volume Tier
+                            </span>
+                          )}
+                        </>
                       )}
                     </span>
                   </div>
@@ -629,7 +652,10 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                     max="60"
                     step="1"
                     value={quantity}
-                    onChange={(e) => setQuantity(Number(e.target.value))}
+                    onChange={(e) => {
+                      setQuantity(Number(e.target.value));
+                      setIsUnsureQuantity(false);
+                    }}
                     className="quantity-slider"
                   />
 
@@ -639,12 +665,23 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                       <button
                         key={num}
                         type="button"
-                        onClick={() => setQuantity(num)}
-                        className={`preset-btn ${quantity === num ? 'active' : ''}`}
+                        onClick={() => {
+                          setQuantity(num);
+                          setIsUnsureQuantity(false);
+                        }}
+                        className={`preset-btn ${!isUnsureQuantity && quantity === num ? 'active' : ''}`}
                       >
                         {num} {num === 1 ? 'Car' : 'Cars'}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => setIsUnsureQuantity(true)}
+                      className={`preset-btn ${isUnsureQuantity ? 'active' : ''}`}
+                      style={{ fontWeight: 700 }}
+                    >
+                      I&apos;m not sure
+                    </button>
                   </div>
                 </div>
               </div>
@@ -676,9 +713,6 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
             </div>
 
             {/* -------------------------------------------------------------------
-                RIGHT COLUMN: EXECUTIVE COMMERCIAL TERM SHEET CARD (Sticky)
-                ------------------------------------------------------------------- */}
-            {/* -------------------------------------------------------------------
                 RIGHT COLUMN: INDICATIVE MARKET BENCHMARK CARD (Sticky & Compact)
                 ------------------------------------------------------------------- */}
             <div className="estimator-sidebar-col">
@@ -689,8 +723,8 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                     <h3 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#0A0A09', margin: 0, lineHeight: 1.25, letterSpacing: '-0.015em' }}>
                       {currentCategory.name}
                     </h3>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0A0A09', backgroundColor: '#F1F5F9', padding: '0.12rem 0.45rem', borderRadius: '3px' }}>
-                      {quantity} {quantity === 1 ? 'Railcar' : 'Railcars'}
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isUnsureQuantity ? '#AA2E1F' : '#0A0A09', backgroundColor: '#F1F5F9', padding: '0.12rem 0.45rem', borderRadius: '3px' }}>
+                      {isUnsureQuantity ? "I'm not sure (Flexible)" : `${quantity} ${quantity === 1 ? 'Railcar' : 'Railcars'}`}
                     </span>
                   </div>
                   <p style={{ fontSize: '0.80rem', color: '#64748B', margin: 0, lineHeight: 1.35 }}>
@@ -719,16 +753,31 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                 {/* Structured Breakdown Specs */}
                 <div className="estimator-specs-list">
                   <div className="estimator-fleet-total-row">
-                    <span className="estimator-spec-name">Monthly Fleet Total ({quantity} {quantity === 1 ? 'car' : 'cars'})</span>
+                    <span className="estimator-spec-name">
+                      {isUnsureQuantity ? 'Monthly Rate (Per Railcar Reference)' : `Monthly Fleet Total (${quantity} ${quantity === 1 ? 'car' : 'cars'})`}
+                    </span>
                     <strong className="estimator-fleet-total-val">
-                      {formatCur(calculation.totalMinMonthly)} – {formatCur(calculation.totalMaxMonthly)} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#64748B' }}>/mo</span>
+                      {isUnsureQuantity
+                        ? `${formatCur(calculation.minRate)} – ${formatCur(calculation.maxRate)} `
+                        : `${formatCur(calculation.totalMinMonthly)} – ${formatCur(calculation.totalMaxMonthly)} `}
+                      <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#64748B' }}>
+                        {isUnsureQuantity ? '/car/mo' : '/mo'}
+                      </span>
                     </strong>
                   </div>
 
+                  {isUnsureQuantity && (
+                    <div style={{ fontSize: '0.75rem', color: '#64748B', margin: '-0.25rem 0 0.5rem 0', lineHeight: 1.4 }}>
+                      CRC will size your fleet commitment based on your annual tonnage &amp; turnaround cycle.
+                    </div>
+                  )}
+
                   <div className="estimator-spec-row">
-                    <span className="estimator-spec-name">Annualized Fleet Budget</span>
+                    <span className="estimator-spec-name">{isUnsureQuantity ? 'Annualized Rate / Car' : 'Annualized Fleet Budget'}</span>
                     <strong className="estimator-spec-val">
-                      {formatCur(calculation.totalMinAnnual)} – {formatCur(calculation.totalMaxAnnual)}/yr
+                      {isUnsureQuantity
+                        ? `${formatCur(calculation.minRate * 12)} – ${formatCur(calculation.maxRate * 12)}/yr`
+                        : `${formatCur(calculation.totalMinAnnual)} – ${formatCur(calculation.totalMaxAnnual)}/yr`}
                     </strong>
                   </div>
 
@@ -737,7 +786,7 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                     <strong className="estimator-spec-val">{termOption.name}</strong>
                   </div>
 
-                  {volumeDiscount < 1.0 && (
+                  {!isUnsureQuantity && volumeDiscount < 1.0 && (
                     <div className="estimator-spec-row" style={{ backgroundColor: '#F8FAFC', padding: '0.35rem 0.5rem', borderRadius: '3px' }}>
                       <span className="estimator-spec-name" style={{ color: '#047857', fontWeight: 600 }}>Volume Tier Discount</span>
                       <strong className="estimator-spec-val" style={{ color: '#047857' }}>
@@ -749,7 +798,11 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                   <div className="estimator-displacement-row">
                     <IconTruck size={15} stroke={1.8} style={{ color: '#AA2E1F', flexShrink: 0 }} />
                     <span>
-                      <strong>~{calculation.trucksReplacedMin}–{calculation.trucksReplacedMax}</strong> highway trucks displaced
+                      {isUnsureQuantity ? (
+                        <><strong>~{currentCategory.truckloadEquivalent}</strong> highway trucks displaced per railcar</>
+                      ) : (
+                        <><strong>~{calculation.trucksReplacedMin}–{calculation.trucksReplacedMax}</strong> highway trucks displaced</>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -1085,9 +1138,10 @@ Truckloads Replaced: ~${calculation.trucksReplacedMin} to ${calculation.trucksRe
                 color: '#FFFFFF',
                 marginBottom: '1rem',
                 lineHeight: 1.2,
+                fontWeight: 800,
               }}
             >
-              Ready for a Binding Commercial Quote?
+              You bring the freight. We’ll find the way.
             </h2>
             <p
               style={{
