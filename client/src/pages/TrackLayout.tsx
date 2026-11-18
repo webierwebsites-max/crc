@@ -40,6 +40,7 @@ export const TrackLayout: React.FC = () => {
           HERO BANNER (Executive Style with Red Accent Border)
           ========================================================================= */}
       <section
+        className="track-hero-section"
         style={{
           backgroundColor: '#0A0A09',
           color: '#EDE6D4',
@@ -49,12 +50,9 @@ export const TrackLayout: React.FC = () => {
       >
         <div className="container">
           <div style={{ maxWidth: '880px' }}>
-            <span className="eyebrow eyebrow-dark">
-              Industrial Site Selection &bull; Rail Infrastructure &amp; Layout Planning
-            </span>
             <h1
               style={{
-                fontSize: 'clamp(2.4rem, 4.8vw, 3.85rem)',
+                fontSize: 'clamp(2.1rem, 4.8vw, 3.85rem)',
                 fontWeight: 800,
                 color: '#FFFFFF',
                 lineHeight: 1.15,
@@ -292,6 +290,14 @@ export const TrackLayout: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <style>{`
+        @media (max-width: 640px) {
+          .track-hero-section {
+            padding: 3.25rem 0 2.25rem !important;
+          }
+        }
+      `}</style>
     </div>
   );
 };

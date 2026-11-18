@@ -887,6 +887,91 @@ textarea.form-control {
 }
 
 /* -------------------------------------------------------------------------
+   Global FAQ Accordion Component
+   ------------------------------------------------------------------------- */
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.faq-card {
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: all 180ms ease;
+}
+
+.faq-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+}
+
+.faq-card.active {
+  border-color: #AA2E1F;
+  box-shadow: 0 4px 16px -2px rgba(170, 46, 31, 0.08);
+}
+
+.faq-question-btn {
+  width: 100%;
+  padding: 1.15rem 1.4rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  gap: 1.25rem;
+  color: #0A0A09;
+  font-family: inherit;
+  transition: background-color 150ms ease;
+}
+
+.faq-question-btn:hover {
+  background-color: #F8FAFC;
+}
+
+.faq-question-text {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0A0A09;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+.faq-card.active .faq-question-text {
+  color: #AA2E1F;
+}
+
+.faq-arrow-icon {
+  flex-shrink: 0;
+  color: #64748B;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease;
+}
+
+.faq-arrow-icon.open {
+  transform: rotate(180deg);
+  color: #AA2E1F;
+}
+
+.faq-answer-panel {
+  padding: 0 1.4rem 1.35rem 1.4rem;
+  border-top: 1px solid #F1F5F9;
+  background-color: #FAFAFA;
+}
+
+.faq-answer-text {
+  margin: 0;
+  padding-top: 1rem;
+  font-size: 0.94rem;
+  color: #334155;
+  line-height: 1.7;
+}
+
+/* -------------------------------------------------------------------------
    Responsive Overrides
    ------------------------------------------------------------------------- */
 @media (max-width: 768px) {
@@ -897,6 +982,24 @@ textarea.form-control {
   .container {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+
+  .faq-question-btn {
+    padding: 1rem 1.15rem;
+    gap: 0.85rem;
+  }
+
+  .faq-question-text {
+    font-size: 0.95rem;
+  }
+
+  .faq-answer-panel {
+    padding: 0 1.15rem 1.25rem 1.15rem;
+  }
+
+  .faq-answer-text {
+    font-size: 0.88rem;
+    line-height: 1.6;
   }
   
   .btn {

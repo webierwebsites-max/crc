@@ -305,7 +305,7 @@ AREMA Track Standards: Grade < 0.20%, Curve Radius > 450 ft, Plate F 17-ft Later
         </div>
 
         {/* Address / Coordinates Search Form */}
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
+        <form onSubmit={handleSearchSubmit} className="site-search-form" style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
           <div style={{ position: 'relative', flex: 1 }}>
             <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }} />
             <input
@@ -329,7 +329,7 @@ AREMA Track Standards: Grade < 0.20%, Curve Radius > 450 ft, Plate F 17-ft Later
               onBlur={(e) => (e.target.style.borderColor = '#CBD5E1')}
             />
           </div>
-          <button type="submit" className="btn btn-primary" disabled={isSearching} style={{ padding: '0.75rem 1.4rem' }}>
+          <button type="submit" className="btn btn-primary site-search-submit-btn" disabled={isSearching} style={{ padding: '0.75rem 1.4rem' }}>
             <MapPin size={16} />
             <span>{isSearching ? 'Locating Property...' : 'Locate Site'}</span>
           </button>
@@ -698,7 +698,7 @@ AREMA Track Standards: Grade < 0.20%, Curve Radius > 450 ft, Plate F 17-ft Later
           </div>
 
           {/* Interactive Satellite Embed */}
-          <div style={{ position: 'relative', width: '100%', height: '530px', backgroundColor: '#F1F5F9' }}>
+          <div className="site-planner-map-container" style={{ position: 'relative', width: '100%', backgroundColor: '#F1F5F9' }}>
             <iframe
               title="Google Maps Satellite"
               src={`https://maps.google.com/maps?q=${activeLocation.lat},${activeLocation.lng}&t=k&z=17&ie=UTF8&iwloc=&output=embed`}
@@ -1046,9 +1046,24 @@ AREMA Track Standards: Grade < 0.20%, Curve Radius > 450 ft, Plate F 17-ft Later
       </div>
 
       <style>{`
+        .site-planner-map-container {
+          height: 520px;
+        }
         @media (max-width: 960px) {
           .site-planner-grid {
             grid-template-columns: 1fr !important;
+          }
+        }
+        @media (max-width: 640px) {
+          .site-search-form {
+            flex-direction: column !important;
+          }
+          .site-search-submit-btn {
+            width: 100% !important;
+            justify-content: center !important;
+          }
+          .site-planner-map-container {
+            height: 360px !important;
           }
         }
       `}</style>
