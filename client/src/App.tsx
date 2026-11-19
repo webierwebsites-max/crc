@@ -51,6 +51,14 @@ export const App: React.FC = () => {
     } else {
       setTimeout(prefetch, 1000);
     }
+
+    // Background pre-warm ping to keep Vercel serverless function & MongoDB connection active
+    try {
+      const apiBase = (import.meta as unknown as { env: { VITE_API_URL?: string } }).env.VITE_API_URL || '/api';
+      fetch(`${apiBase}/health`).catch(() => {});
+    } catch {
+      // Non-blocking fire-and-forget
+    }
   }, []);
 
   return (

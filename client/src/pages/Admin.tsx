@@ -67,8 +67,8 @@ export const Admin: React.FC = () => {
   // Authentication state
   const [token, setToken] = useState<string | null>(getStoredAdminToken());
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(getStoredAdminUser());
-  const [loginEmail, setLoginEmail] = useState<string>('admin@coastroadcapital.com');
-  const [loginPassword, setLoginPassword] = useState<string>('crc2026!admin');
+  const [loginEmail, setLoginEmail] = useState<string>('');
+  const [loginPassword, setLoginPassword] = useState<string>('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -135,6 +135,8 @@ export const Admin: React.FC = () => {
     clearAdminSession();
     setToken(null);
     setCurrentUser(null);
+    setLoginEmail('');
+    setLoginPassword('');
   };
 
   // Load active tab data
@@ -320,7 +322,7 @@ export const Admin: React.FC = () => {
             )}
 
             {/* Form */}
-            <form onSubmit={handleLogin} className="admin-login-form">
+            <form onSubmit={handleLogin} className="admin-login-form" autoComplete="off">
               <div className="admin-form-group">
                 <label>Email Address</label>
                 <input
@@ -330,7 +332,7 @@ export const Admin: React.FC = () => {
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="admin@coastroadcapital.com"
-                  autoComplete="email"
+                  autoComplete="off"
                 />
               </div>
 
@@ -343,7 +345,7 @@ export const Admin: React.FC = () => {
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
