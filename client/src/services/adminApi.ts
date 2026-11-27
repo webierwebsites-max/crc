@@ -272,6 +272,93 @@ export interface CmsEquipmentItem {
   capacities?: string;
 }
 
+export interface CmsSiteSelectionTrackCostConstants {
+  newLo: number;
+  newHi: number;
+  rehLo: number;
+  rehHi: number;
+  turnLo: number;
+  turnHi: number;
+  xLo: number;
+  xHi: number;
+  derailLo: number;
+  derailHi: number;
+  soft: number;
+}
+
+export interface CmsSiteSelectionCorridor {
+  label: string;
+  address: string;
+  lat: number;
+  lng: number;
+  railroads: string;
+  note: string;
+}
+
+export interface CmsSiteSelectionParcel {
+  ref: string;
+  st: string;
+  mx: number;
+  my: number;
+  name: string;
+  region: string;
+  loc: string;
+  lat: number;
+  lng: number;
+  corridor: string;
+  distFt: number;
+  infraStatus: 'existing' | 'dormant' | 'none';
+  trackFt: number;
+  turnout: string;
+  acres: number;
+  buildingSf: number;
+  zoning: string;
+  weightK: number;
+  plate: 'B' | 'C' | 'F';
+  switchDays: number;
+  commodities: string[];
+  verify?: string[];
+  summaryText?: string;
+}
+
+export interface CmsSiteSelectionData {
+  hero?: {
+    headline?: string;
+    subheadline?: string;
+    highlights?: string[];
+  };
+  stepsCopy?: {
+    step1Eyebrow?: string;
+    step1Title?: string;
+    step2Eyebrow?: string;
+    step2Title?: string;
+    step2Desc?: string;
+    step3Eyebrow?: string;
+    step3Title?: string;
+    step3Desc?: string;
+    step4Eyebrow?: string;
+    step4Title?: string;
+    step4Desc?: string;
+  };
+  trackCostConstants?: CmsSiteSelectionTrackCostConstants;
+  quickCorridors?: CmsSiteSelectionCorridor[];
+  sampleProperties?: CmsSiteSelectionParcel[];
+  projectRequest?: {
+    servicesEyebrow?: string;
+    servicesTitle?: string;
+    servicesDesc?: string;
+    eyebrow?: string;
+    title?: string;
+    desc?: string;
+    imageUrl?: string;
+    imageCaption?: string;
+  };
+  faqsEyebrow?: string;
+  faqsTitle?: string;
+  faqsDesc?: string;
+  faqs?: Array<{ id?: string; q: string; a: string }>;
+}
+
 export interface CmsContentData {
   companyInfo: {
     name: string;
@@ -293,6 +380,7 @@ export interface CmsContentData {
   companyValues?: CmsCompanyValuesData;
   railroadPartnerships?: CmsRailroadPartnershipsData;
   costEstimator?: CmsCostEstimatorConfig;
+  siteSelection?: CmsSiteSelectionData;
   equipmentOverrides: CmsEquipmentItem[];
   faqs: Array<{
     id: string;

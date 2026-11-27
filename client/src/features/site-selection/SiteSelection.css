@@ -1,0 +1,737 @@
+/* ==========================================================================
+   COAST ROAD CAPITAL (CRC) - SITE SELECTION & TRACK PLANNER STYLES
+   Bright Executive Light Architecture + Mobile-First Ergonomics
+   ========================================================================== */
+
+.ss-page {
+  background-color: #ffffff;
+  color: var(--color-text-body);
+  font-family: var(--font-body);
+}
+
+/* Bright Clean Hero Banner */
+.ss-hero {
+  background: linear-gradient(180deg, #ffffff 0%, #faf9f7 100%);
+  color: var(--color-text-main);
+  padding: 3.5rem 0 2.75rem;
+  border-bottom: 2px solid var(--color-red);
+}
+
+.ss-hero-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.95rem, 4.2vw, 3.15rem);
+  font-weight: 800;
+  color: #0a0a09;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.85rem;
+}
+
+.ss-hero-sub {
+  font-size: 1.04rem;
+  color: #475569;
+  line-height: 1.65;
+  max-width: 740px;
+  margin-bottom: 1.5rem;
+}
+
+/* Executive Cards */
+.ss-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04);
+}
+
+/* Search Bar */
+.ss-search-bar {
+  display: flex;
+  gap: 0.65rem;
+  align-items: stretch;
+}
+
+.ss-search-input-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.ss-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.ss-search-input {
+  width: 100%;
+  padding: 0.78rem 1rem 0.78rem 2.6rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.94rem;
+  font-family: var(--font-body);
+  color: #0a0a09;
+  background-color: #ffffff;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ss-search-input:focus {
+  outline: none;
+  border-color: var(--color-red);
+  box-shadow: 0 0 0 3px var(--color-red-subtle);
+}
+
+/* Feasibility Disclaimer Banner */
+.ss-notice-banner {
+  background-color: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid var(--color-amber);
+  border-radius: 8px;
+  padding: 0.95rem 1.2rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+/* ==========================================================================
+   AERIAL SITE REVIEW (BRIGHT SHELL + SATELLITE / GOOGLE EARTH)
+   ========================================================================== */
+.ss-aerial-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05);
+}
+
+.ss-aerial-map-wrapper {
+  display: flex;
+  flex-direction: column;
+  background-color: #f8fafc;
+}
+
+/* Clean Top Control Strip (Bright & uncluttered on both desktop & mobile) */
+.ss-aerial-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  background-color: #faf9f7;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ss-aerial-tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ss-map-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.42rem 0.72rem;
+  border-radius: 6px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ss-map-tool-btn:hover {
+  border-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.ss-map-tool-btn.active {
+  background-color: var(--color-red);
+  border-color: var(--color-red);
+  color: #ffffff;
+}
+
+.ss-aerial-map-col {
+  position: relative;
+  min-height: 490px;
+  flex: 1;
+  background-color: #f1f5f9;
+  overflow: hidden;
+}
+
+.ss-aerial-tiles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  background-color: #f1f5f9;
+}
+
+.ss-aerial-tiles.drawing {
+  cursor: crosshair;
+}
+
+.ss-aerial-tiles img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.ss-aerial-svg-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ss-map-overlay-card {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  color: #0a0a09;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ss-map-zoom-col {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ss-map-zoom-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 1px solid #cbd5e1;
+  color: #0a0a09;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.ss-map-zoom-btn:hover {
+  border-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.ss-aerial-panel {
+  background-color: #ffffff;
+  border-left: 1px solid #e2e8f0;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ss-metric-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.85rem;
+}
+
+.ss-metric-label {
+  color: #64748b;
+}
+
+.ss-metric-val {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: #0a0a09;
+  text-align: right;
+}
+
+/* ==========================================================================
+   SPUR ALIGNMENT PLANNER (BRIGHT WHITE ARCHITECTURAL CAD THEME)
+   ========================================================================== */
+.ss-howto-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.85rem;
+  margin-bottom: 1.35rem;
+}
+
+.ss-howto-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+
+.ss-howto-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--color-red);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ss-planner-shell {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05);
+}
+
+.ss-planner-topbar {
+  background-color: #faf9f7;
+  color: #0a0a09;
+  padding: 0.85rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border-bottom: 2px solid var(--color-red);
+}
+
+.ss-planner-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.ss-planner-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.7rem 1rem;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ss-pl-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.44rem 0.8rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #0a0a09;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ss-pl-tool-btn:hover {
+  border-color: var(--color-red);
+  color: var(--color-red);
+}
+
+.ss-pl-tool-btn.active {
+  background-color: var(--color-red);
+  border-color: var(--color-red);
+  color: #ffffff;
+}
+
+.ss-pl-tool-btn.snap {
+  background-color: #0a0a09;
+  border-color: #0a0a09;
+  color: #ffffff;
+}
+
+.ss-pl-tool-btn.snap:hover {
+  background-color: var(--color-red);
+  border-color: var(--color-red);
+}
+
+/* BRIGHT DRAFTING CANVAS */
+.ss-planner-canvas-wrap {
+  position: relative;
+  background-color: #ffffff;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.ss-planner-canvas-wrap.scroll-safe {
+  touch-action: pan-y;
+}
+
+.ss-planner-canvas-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ss-planner-sidebar {
+  background-color: #ffffff;
+  border-left: 1px solid #e2e8f0;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+/* Bright Executive Readout Box */
+.ss-planner-readout-box {
+  background-color: #faf9f7;
+  color: #0a0a09;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.95rem;
+}
+
+.ss-pl-readout-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.42rem 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+}
+
+.ss-pl-readout-row:last-child {
+  border-bottom: none;
+}
+
+/* ==========================================================================
+   BUDGET COST CALCULATOR (BRIGHT CLEAN SPLIT)
+   ========================================================================== */
+.ss-calc-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05);
+}
+
+.ss-calc-inputs {
+  padding: 1.75rem;
+  background-color: #ffffff;
+}
+
+.ss-calc-output {
+  background-color: #faf9f7;
+  color: #0a0a09;
+  padding: 1.75rem;
+  border-left: 1px solid #e2e8f0;
+  border-top: 3px solid var(--color-red);
+}
+
+/* ==========================================================================
+   PROPERTY LOCATOR (BRIGHT US MAP + PARCELS + SLIDE-OVER DRAWER)
+   ========================================================================== */
+.ss-locator-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.ss-locator-split > * {
+  min-width: 0;
+}
+
+.ss-us-map-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  position: sticky;
+  top: calc(var(--header-height) + 18px);
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05);
+}
+
+.ss-st-terr {
+  fill: #e2e8f0;
+  stroke: #ffffff;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.18s, stroke 0.18s;
+  cursor: pointer;
+}
+
+.ss-st-terr:hover {
+  fill: #cbd5e1;
+}
+
+.ss-st-terr.has {
+  fill: #fbeae8;
+  stroke: #aa2e1f;
+}
+
+.ss-st-terr.has:hover {
+  fill: #f6d3ce;
+}
+
+.ss-st-terr.sel {
+  fill: var(--color-red);
+  stroke: #ffffff;
+}
+
+.ss-st-lab {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  fill: #64748b;
+  pointer-events: none;
+  text-anchor: middle;
+  opacity: 0;
+}
+
+.ss-st-lab.has {
+  fill: #0a0a09;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.ss-st-lab.sel-lab {
+  fill: #ffffff;
+  opacity: 1;
+}
+
+.ss-prop-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: all var(--transition-fast);
+  display: block;
+}
+
+.ss-prop-card:hover,
+.ss-prop-card.hl {
+  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.1);
+  border-color: var(--color-red);
+}
+
+.ss-prop-card-inner {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+}
+
+.ss-parcel-thumb {
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+    linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+  background-size: 26px 26px;
+  position: relative;
+  min-height: 132px;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem;
+  overflow: hidden;
+}
+
+.ss-parcel-thumb svg {
+  width: 100%;
+  height: 100%;
+  max-height: 145px;
+  display: block;
+}
+
+.ss-prop-body {
+  padding: 1rem 1.15rem;
+  min-width: 0;
+}
+
+.ss-prop-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0.65rem 0;
+  border-top: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ss-map-zoom-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  z-index: 2;
+}
+
+/* Slide-over Drawer */
+.ss-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 1050;
+}
+
+.ss-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(580px, 100%);
+  background-color: #ffffff;
+  z-index: 1060;
+  overflow-y: auto;
+  box-shadow: -16px 0 48px rgba(15, 23, 42, 0.18);
+}
+
+/* ==========================================================================
+   RESPONSIVE OVERRIDES (TABLET & MOBILE FRIENDLY)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .ss-aerial-grid,
+  .ss-planner-body,
+  .ss-calc-shell,
+  .ss-locator-split {
+    grid-template-columns: 1fr;
+  }
+
+  .ss-aerial-panel,
+  .ss-planner-sidebar {
+    border-left: none;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .ss-calc-output {
+    border-left: none;
+  }
+
+  .ss-us-map-card {
+    position: relative;
+    top: 0;
+  }
+
+  .ss-howto-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ss-hero {
+    padding: 2rem 0 1.6rem;
+  }
+
+  .ss-search-bar {
+    flex-direction: column;
+  }
+
+  .ss-aerial-map-col {
+    min-height: 330px;
+  }
+
+  .ss-map-overlay-card {
+    padding: 0.45rem 0.6rem;
+    font-size: 0.68rem;
+    gap: 3px;
+  }
+
+  .ss-aerial-toolbar {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .ss-map-tool-btn {
+    padding: 0.38rem 0.58rem;
+    font-size: 0.72rem;
+  }
+
+  .ss-planner-toolbar {
+    padding: 0.55rem 0.65rem;
+    gap: 0.35rem;
+  }
+
+  .ss-pl-tool-btn {
+    padding: 0.4rem 0.62rem;
+    font-size: 0.75rem;
+  }
+
+  .ss-howto-grid {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .ss-prop-card-inner {
+    grid-template-columns: 1fr;
+  }
+
+  .ss-parcel-thumb {
+    min-height: 118px;
+    height: 118px;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.35rem 0.75rem;
+  }
+
+  .ss-parcel-thumb svg {
+    max-width: 240px;
+    max-height: 108px;
+  }
+
+  .ss-prop-body {
+    padding: 0.9rem 0.95rem;
+  }
+
+  .ss-prop-metrics {
+    gap: 0.35rem;
+    padding: 0.55rem 0;
+  }
+
+  .ss-map-zoom-controls {
+    position: static;
+    margin: 0.55rem 0.75rem 0 auto;
+    width: fit-content;
+  }
+
+  .ss-calc-inputs,
+  .ss-calc-output {
+    padding: 1.25rem;
+  }
+
+  .ss-drawer-actions {
+    grid-template-columns: 1fr !important;
+  }
+}

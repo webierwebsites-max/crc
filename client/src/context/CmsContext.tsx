@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { CmsContentData } from '../services/adminApi';
 import { fetchCmsContentApi } from '../services/adminApi';
+import { DEFAULT_SITE_SELECTION_CMS } from '../features/site-selection/siteSelectionData';
 
 const DEFAULT_FALLBACK_CONTENT: CmsContentData = {
   companyInfo: {
@@ -492,6 +493,7 @@ const DEFAULT_FALLBACK_CONTENT: CmsContentData = {
       capacities: '13,000 – 30,000 Gal • Coiled / Insulated / Non-Coiled',
     },
   ],
+  siteSelection: DEFAULT_SITE_SELECTION_CMS,
   faqs: [
     {
       id: 'faq-1',
@@ -691,6 +693,29 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               data.costEstimator?.regionFactors && data.costEstimator.regionFactors.length > 0
                 ? data.costEstimator.regionFactors
                 : DEFAULT_FALLBACK_CONTENT.costEstimator?.regionFactors || [],
+          },
+          siteSelection: {
+            ...DEFAULT_SITE_SELECTION_CMS,
+            ...(data.siteSelection || {}),
+            hero: { ...DEFAULT_SITE_SELECTION_CMS.hero, ...(data.siteSelection?.hero || {}) },
+            stepsCopy: { ...DEFAULT_SITE_SELECTION_CMS.stepsCopy, ...(data.siteSelection?.stepsCopy || {}) },
+            trackCostConstants: {
+              ...DEFAULT_SITE_SELECTION_CMS.trackCostConstants,
+              ...(data.siteSelection?.trackCostConstants || {}),
+            },
+            quickCorridors:
+              data.siteSelection?.quickCorridors && data.siteSelection.quickCorridors.length > 0
+                ? data.siteSelection.quickCorridors
+                : DEFAULT_SITE_SELECTION_CMS.quickCorridors,
+            sampleProperties:
+              data.siteSelection?.sampleProperties && data.siteSelection.sampleProperties.length > 0
+                ? data.siteSelection.sampleProperties
+                : DEFAULT_SITE_SELECTION_CMS.sampleProperties,
+            projectRequest: { ...DEFAULT_SITE_SELECTION_CMS.projectRequest, ...(data.siteSelection?.projectRequest || {}) },
+            faqs:
+              data.siteSelection?.faqs && data.siteSelection.faqs.length > 0
+                ? data.siteSelection.faqs
+                : DEFAULT_SITE_SELECTION_CMS.faqs,
           },
           equipmentOverrides:
             data.equipmentOverrides && data.equipmentOverrides.length > 0

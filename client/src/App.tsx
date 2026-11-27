@@ -13,7 +13,7 @@ const CompanyValues = lazy(() => import('./pages/CompanyValues').then((m) => ({ 
 const FAQ = lazy(() => import('./pages/FAQ').then((m) => ({ default: m.FAQ })));
 const RailcarLeasing = lazy(() => import('./pages/RailcarLeasing').then((m) => ({ default: m.RailcarLeasing })));
 const CostEstimator = lazy(() => import('./pages/CostEstimator').then((m) => ({ default: m.CostEstimator })));
-const TrackLayout = lazy(() => import('./pages/TrackLayout').then((m) => ({ default: m.TrackLayout })));
+const SiteSelection = lazy(() => import('./pages/SiteSelection').then((m) => ({ default: m.SiteSelection })));
 const RailcarViewer = lazy(() => import('./pages/RailcarViewer').then((m) => ({ default: m.RailcarViewer })));
 const Quote = lazy(() => import('./pages/Quote').then((m) => ({ default: m.Quote })));
 const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.Contact })));
@@ -82,8 +82,8 @@ export const App: React.FC = () => {
               <Route path="/viewer" element={<Navigate to="/railcar-viewer" replace />} />
               <Route path="/railroad-partnerships" element={<RailroadPartnerships />} />
               <Route path="/partnerships" element={<Navigate to="/railroad-partnerships" replace />} />
-              <Route path="/track-layout" element={<TrackLayout />} />
-              <Route path="/site-selection" element={<TrackLayout />} />
+              <Route path="/track-layout" element={<SiteSelection />} />
+              <Route path="/site-selection" element={<SiteSelection />} />
               <Route path="/site-planner" element={<Navigate to="/site-selection" replace />} />
               <Route path="/quote" element={<Quote />} />
               <Route path="/contact" element={<Contact />} />

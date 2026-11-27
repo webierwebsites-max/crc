@@ -113,6 +113,29 @@ function buildFullCmsPayload(doc) {
           ? source.costEstimator.regionFactors
           : DEFAULT_CMS_CONTENT.costEstimator?.regionFactors,
     },
+    siteSelection: {
+      ...DEFAULT_CMS_CONTENT.siteSelection,
+      ...(source.siteSelection || {}),
+      hero: { ...DEFAULT_CMS_CONTENT.siteSelection?.hero, ...(source.siteSelection?.hero || {}) },
+      stepsCopy: { ...DEFAULT_CMS_CONTENT.siteSelection?.stepsCopy, ...(source.siteSelection?.stepsCopy || {}) },
+      trackCostConstants: {
+        ...DEFAULT_CMS_CONTENT.siteSelection?.trackCostConstants,
+        ...(source.siteSelection?.trackCostConstants || {}),
+      },
+      quickCorridors:
+        source.siteSelection?.quickCorridors && source.siteSelection.quickCorridors.length > 0
+          ? source.siteSelection.quickCorridors
+          : DEFAULT_CMS_CONTENT.siteSelection?.quickCorridors,
+      sampleProperties:
+        source.siteSelection?.sampleProperties && source.siteSelection.sampleProperties.length > 0
+          ? source.siteSelection.sampleProperties
+          : DEFAULT_CMS_CONTENT.siteSelection?.sampleProperties,
+      projectRequest: { ...DEFAULT_CMS_CONTENT.siteSelection?.projectRequest, ...(source.siteSelection?.projectRequest || {}) },
+      faqs:
+        source.siteSelection?.faqs && source.siteSelection.faqs.length > 0
+          ? source.siteSelection.faqs
+          : DEFAULT_CMS_CONTENT.siteSelection?.faqs,
+    },
     companyInfo: { ...DEFAULT_CMS_CONTENT.companyInfo, ...(source.companyInfo || {}) },
     hero: { ...DEFAULT_CMS_CONTENT.hero, ...(source.hero || {}) },
     announcement: { ...DEFAULT_CMS_CONTENT.announcement, ...(source.announcement || {}) },

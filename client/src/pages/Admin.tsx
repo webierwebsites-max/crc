@@ -59,6 +59,7 @@ import {
 } from '../services/adminApi';
 import { useCms } from '../context/CmsContext';
 import { ImageDropzone } from '../components/ImageDropzone';
+import { SiteSelectionCmsEditor } from '../components/admin/SiteSelectionCmsEditor';
 import './Admin.css';
 
 export const Admin: React.FC = () => {
@@ -78,7 +79,7 @@ export const Admin: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   // CMS Sub-tab
-  type CmsSubTab = 'home' | 'equipment' | 'estimator' | 'partnerships' | 'about' | 'values' | 'contact' | 'faqs';
+  type CmsSubTab = 'home' | 'equipment' | 'estimator' | 'siteSelection' | 'partnerships' | 'about' | 'values' | 'contact' | 'faqs';
   const [cmsSubTab, setCmsSubTab] = useState<CmsSubTab>('home');
 
   // Mobile drawer toggle
@@ -1035,6 +1036,15 @@ export const Admin: React.FC = () => {
                 >
                   <Calculator size={15} />
                   <span>Cost Estimator Pricing</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCmsSubTab('siteSelection')}
+                  className={`cms-subtab-pill ${cmsSubTab === 'siteSelection' ? 'active' : ''}`}
+                >
+                  <Train size={15} />
+                  <span>Site Selection &amp; Track</span>
                 </button>
 
                 <button
@@ -2979,6 +2989,13 @@ export const Admin: React.FC = () => {
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* =============================================================
+                  SUB-PANE: SITE SELECTION & TRACK PLANNER STUDIO
+                  ============================================================= */}
+              {cmsSubTab === 'siteSelection' && (
+                <SiteSelectionCmsEditor cmsData={cmsData} setCmsData={setCmsData} />
               )}
 
               {/* =============================================================
