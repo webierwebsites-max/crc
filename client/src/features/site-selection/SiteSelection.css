@@ -685,8 +685,12 @@
   }
 
   .ss-pl-tool-btn {
-    padding: 0.4rem 0.62rem;
-    font-size: 0.75rem;
+    padding: 0.38rem 0.58rem;
+    font-size: 0.72rem;
+  }
+
+  .ss-planner-topbar {
+    padding: 0.75rem 0.9rem;
   }
 
   .ss-howto-grid {

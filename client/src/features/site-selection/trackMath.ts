@@ -946,3 +946,471 @@ export function calculateTrackBudget(opts: {
     ],
   };
 }
+
+/* ============================================================================
+   TRAINZ-STYLE SPLINE GRAPH ENGINE (NO HORSESHOES, SMOOTH TANGENTS & TIE-BACK)
+   ============================================================================ */
+
+export interface SplineNode {
+  id: string;
+  pt: Pt;
+}
+
+export interface SplineSeg {
+  id: string;
+  aId: string;
+  bId: string;
+  straight: boolean;
+}
+
+export interface EvaluatedSplineSeg {
+  seg: SplineSeg;
+  a: Pt;
+  b: Pt;
+  poly: Pt[];
+  len: number;
+  R: number;
+  startTh: number;
+  endTh: number;
+  mid: Pt;
+}
+
+export interface SplineJunction {
+  nodeId: string;
+  pos: Pt;
+  hand: number;
+  on: 'main' | 'track';
+}
+
+export interface SplineSnapHit {
+  pt: Pt;
+  kind: 'node' | 'main' | 'seg';
+  nodeId?: string;
+  segId?: string;
+  d: number;
+}
+
+const vecNorm = (dx: number, dy: number): Pt => {
+  const L = Math.hypot(dx, dy);
+  return L > 1e-6 ? [dx / L, dy / L] : [1, 0];
+};
+
+export function pointToSegDist(p: Pt, a: Pt, b: Pt): { dist: number; pt: Pt; t: number } {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const L2 = dx * dx + dy * dy;
+  if (L2 < 1e-6) return { dist: dist2(p, a), pt: [...a] as Pt, t: 0 };
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2));
+  const pt: Pt = [a[0] + dx * t, a[1] + dy * t];
+  return { dist: dist2(p, pt), pt, t };
+}
+
+export function isPointOnMainline(pt: Pt, mainDeg: number, tol = 24): boolean {
+  const m = mainAxis(mainDeg);
+  const off = Math.abs((pt[0] - m.cx) * m.uy - (pt[1] - m.cy) * m.ux);
+  return off < tol;
+}
+
+function getSplineTangent(
+  nodeId: string,
+  otherId: string,
+  segId: string,
+  isStart: boolean,
+  nodeMap: Map<string, SplineNode>,
+  adjMap: Map<string, SplineSeg[]>,
+  mainDeg: number,
+  turnoutNum: number
+): Pt {
+  const selfNode = nodeMap.get(nodeId);
+  const otherNode = nodeMap.get(otherId);
+  if (!selfNode || !otherNode) return [1, 0];
+
+  const A = selfNode.pt;
+  const B = otherNode.pt;
+  // Chord direction always points A -> B when isStart, or A -> B reversed when arriving at A
+  const chordRaw = vecNorm(B[0] - A[0], B[1] - A[1]);
+  const neighbors = (adjMap.get(nodeId) || []).filter((s) => s.id !== segId);
+  const frogRad = Math.atan(1 / Math.max(6, turnoutNum));
+
+  // 1. Prefer straight neighbor connected at this node (keeps curve C1-tangent to straightened track)
+  const straightNb = neighbors.find((s) => s.straight);
+  if (straightNb) {
+    const nbOtherId = straightNb.aId === nodeId ? straightNb.bId : straightNb.aId;
+    const nbPt = nodeMap.get(nbOtherId)?.pt;
+    if (nbPt) {
+      const fromNb = vecNorm(A[0] - nbPt[0], A[1] - nbPt[1]);
+      const dot = fromNb[0] * chordRaw[0] + fromNb[1] * chordRaw[1];
+      // Follow continuation unless acutely branching backwards
+      const aligned = dot >= -0.15 ? fromNb : ([-fromNb[0], -fromNb[1]] as Pt);
+      return isStart ? aligned : ([-aligned[0], -aligned[1]] as Pt);
+    }
+  }
+
+  // 2. If attached to mainline, depart/arrive at a shallow railway turnout frog angle toward B
+  if (isPointOnMainline(A, mainDeg, 24)) {
+    const m = mainAxis(mainDeg);
+    const dotMain = m.ux * chordRaw[0] + m.uy * chordRaw[1];
+    const mainDir: Pt = dotMain >= 0 ? [m.ux, m.uy] : [-m.ux, -m.uy];
+    const cross = mainDir[0] * chordRaw[1] - mainDir[1] * chordRaw[0];
+    const frogRot = Math.sign(cross || 1) * Math.min(frogRad * 1.15, Math.acos(Math.max(-1, Math.min(1, mainDir[0] * chordRaw[0] + mainDir[1] * chordRaw[1])) * 0.55));
+    const c = Math.cos(frogRot);
+    const s = Math.sin(frogRot);
+    const departed: Pt = [mainDir[0] * c - mainDir[1] * s, mainDir[0] * s + mainDir[1] * c];
+    return isStart ? departed : ([-departed[0], -departed[1]] as Pt);
+  }
+
+  // 3. Multi-point curved chain / Catmull-Rom tangent through neighbors
+  if (neighbors.length > 0) {
+    let bestDir: Pt | null = null;
+    let bestScore = -2;
+    for (const nb of neighbors) {
+      const nbOtherId = nb.aId === nodeId ? nb.bId : nb.aId;
+      const nbPt = nodeMap.get(nbOtherId)?.pt;
+      if (!nbPt) continue;
+      // Catmull-Rom chord from neighbor -> B
+      const cr = vecNorm(B[0] - nbPt[0], B[1] - nbPt[1]);
+      const align = cr[0] * chordRaw[0] + cr[1] * chordRaw[1];
+      if (align > bestScore) {
+        bestScore = align;
+        bestDir = cr;
+      }
+    }
+    if (bestDir && bestScore > 0.15) {
+      return isStart ? bestDir : ([-bestDir[0], -bestDir[1]] as Pt);
+    }
+  }
+
+  // 4. Open endpoint: gentle natural angle toward destination
+  return isStart ? chordRaw : ([-chordRaw[0], -chordRaw[1]] as Pt);
+}
+
+function estimateMinRadiusFromPoly(poly: Pt[]): number {
+  if (poly.length < 3) return Infinity;
+  // Subsample by arc step (~35 ft) to avoid micro-jitter
+  const pts: Pt[] = [poly[0]];
+  let accum = 0;
+  for (let i = 1; i < poly.length; i++) {
+    accum += dist2(poly[i - 1], poly[i]);
+    if (accum >= 36 || i === poly.length - 1) {
+      pts.push(poly[i]);
+      accum = 0;
+    }
+  }
+  if (pts.length < 3) return Infinity;
+
+  let minR = Infinity;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const c = pts[i + 1];
+    const ab = dist2(a, b);
+    const bc = dist2(b, c);
+    const ca = dist2(c, a);
+    const area2 = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    if (area2 > 1e-3 && ab > 8 && bc > 8) {
+      const R = (ab * bc * ca) / (2 * area2);
+      if (R < minR) minR = R;
+    }
+  }
+  return minR > 25000 ? Infinity : minR;
+}
+
+export function evaluateSplineGraph(
+  nodes: SplineNode[],
+  segs: SplineSeg[],
+  mainDeg: number,
+  turnoutNum = 9
+): {
+  segments: EvaluatedSplineSeg[];
+  junctions: SplineJunction[];
+  totalFt: number;
+  curveFt: number;
+  straightFt: number;
+  tightestR: number;
+  longestStraight: EvaluatedSplineSeg | null;
+} {
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const adjMap = new Map<string, SplineSeg[]>();
+  for (const s of segs) {
+    if (!adjMap.has(s.aId)) adjMap.set(s.aId, []);
+    if (!adjMap.has(s.bId)) adjMap.set(s.bId, []);
+    adjMap.get(s.aId)!.push(s);
+    adjMap.get(s.bId)!.push(s);
+  }
+
+  let totalFt = 0;
+  let curveFt = 0;
+  let straightFt = 0;
+  let tightestR = Infinity;
+  let longestStraight: EvaluatedSplineSeg | null = null;
+
+  const segments: EvaluatedSplineSeg[] = segs
+    .map((seg) => {
+      const aNode = nodeMap.get(seg.aId);
+      const bNode = nodeMap.get(seg.bId);
+      if (!aNode || !bNode) return null;
+
+      const a = aNode.pt;
+      const b = bNode.pt;
+      const chordLen = dist2(a, b);
+
+      let poly: Pt[] = [a, b];
+      let R = Infinity;
+      let startTh = bearingRad(a, b);
+      let endTh = startTh;
+
+      if (!seg.straight && chordLen >= 12) {
+        const tA = getSplineTangent(seg.aId, seg.bId, seg.id, true, nodeMap, adjMap, mainDeg, turnoutNum);
+        const tB = getSplineTangent(seg.bId, seg.aId, seg.id, false, nodeMap, adjMap, mainDeg, turnoutNum);
+        const handle = Math.min(chordLen * 0.38, 440);
+        const p1: Pt = [a[0] + tA[0] * handle, a[1] + tA[1] * handle];
+        const p2: Pt = [b[0] - tB[0] * handle, b[1] - tB[1] * handle];
+
+        const steps = Math.max(16, Math.min(44, Math.ceil(chordLen / 24)));
+        poly = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const mt = 1 - t;
+          const x = mt * mt * mt * a[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * b[0];
+          const y = mt * mt * mt * a[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * b[1];
+          poly.push([x, y]);
+        }
+        startTh = Math.atan2(tA[1], tA[0]);
+        endTh = Math.atan2(tB[1], tB[0]);
+        R = estimateMinRadiusFromPoly(poly);
+      }
+
+      let segLen = 0;
+      for (let i = 1; i < poly.length; i++) segLen += dist2(poly[i - 1], poly[i]);
+      const mid = poly[Math.floor(poly.length / 2)] || a;
+
+      totalFt += segLen;
+      if (seg.straight || !isFinite(R)) {
+        straightFt += segLen;
+      } else {
+        curveFt += segLen;
+        if (R < tightestR) tightestR = R;
+      }
+
+      const ev: EvaluatedSplineSeg = { seg, a, b, poly, len: segLen, R, startTh, endTh, mid };
+      if (seg.straight && (!longestStraight || segLen > longestStraight.len)) {
+        longestStraight = ev;
+      }
+      return ev;
+    })
+    .filter((x): x is EvaluatedSplineSeg => x !== null);
+
+  // If no segment was marked straight yet, check any high-radius (>= 5000ft) segment only as fallback
+  if (!longestStraight && segments.length > 0) {
+    const flattest = segments.find((s) => !isFinite(s.R));
+    if (flattest) longestStraight = flattest;
+  }
+
+  // Detect turnouts: nodes on mainline OR track nodes with >= 3 incident segments
+  const junctions: SplineJunction[] = [];
+  const m = mainAxis(mainDeg);
+  for (const node of nodes) {
+    const incident = adjMap.get(node.id) || [];
+    if (incident.length === 0) continue;
+
+    if (isPointOnMainline(node.pt, mainDeg, 24)) {
+      const s0 = incident[0];
+      const otherPt = nodeMap.get(s0.aId === node.id ? s0.bId : s0.aId)?.pt || node.pt;
+      const leave = bearingRad(node.pt, otherPt);
+      const rel = nrm(leave - m.th);
+      junctions.push({
+        nodeId: node.id,
+        pos: node.pt,
+        hand: Math.sin(rel) >= 0 ? 1 : -1,
+        on: 'main',
+      });
+    } else if (incident.length >= 3) {
+      junctions.push({
+        nodeId: node.id,
+        pos: node.pt,
+        hand: 1,
+        on: 'track',
+      });
+    }
+  }
+
+  totalFt += junctions.filter((j) => j.on === 'main').length * PL_CONST.turnoutLead;
+
+  return { segments, junctions, totalFt, curveFt, straightFt, tightestR, longestStraight };
+}
+
+export function nearestSplineSnap(
+  q: Pt,
+  mainDeg: number,
+  nodes: SplineNode[],
+  evaluatedSegs: EvaluatedSplineSeg[],
+  opts?: { skipNodeId?: string; touch?: boolean }
+): SplineSnapHit | null {
+  const nodeR = opts?.touch ? 115 : 70;
+  const lineR = opts?.touch ? 105 : 65;
+  let best: SplineSnapHit | null = null;
+
+  for (const node of nodes) {
+    if (node.id === opts?.skipNodeId) continue;
+    const d = dist2(q, node.pt);
+    if (d < nodeR && (!best || d < best.d)) {
+      best = { pt: [...node.pt] as Pt, kind: 'node', nodeId: node.id, d };
+    }
+  }
+
+  const m = mainNear(q, mainDeg);
+  const dm = dist2(q, m.pt);
+  if (dm < lineR && (!best || dm < best.d)) {
+    best = { pt: m.pt, kind: 'main', d: dm };
+  }
+
+  for (const ev of evaluatedSegs) {
+    if (opts?.skipNodeId && (ev.seg.aId === opts.skipNodeId || ev.seg.bId === opts.skipNodeId)) continue;
+    for (let i = 1; i < ev.poly.length; i++) {
+      const hit = pointToSegDist(q, ev.poly[i - 1], ev.poly[i]);
+      if (hit.dist < lineR * 0.85 && (!best || hit.dist < best.d)) {
+        best = { pt: hit.pt, kind: 'seg', segId: ev.seg.id, d: hit.dist };
+      }
+    }
+  }
+
+  return best;
+}
+
+export function nearestSegOnGraph(
+  q: Pt,
+  evaluatedSegs: EvaluatedSplineSeg[],
+  maxDist: number
+): { seg: EvaluatedSplineSeg; dist: number; pt: Pt } | null {
+  let best: { seg: EvaluatedSplineSeg; dist: number; pt: Pt } | null = null;
+  for (const ev of evaluatedSegs) {
+    for (let i = 1; i < ev.poly.length; i++) {
+      const hit = pointToSegDist(q, ev.poly[i - 1], ev.poly[i]);
+      if (hit.dist < maxDist && (!best || hit.dist < best.dist)) {
+        best = { seg: ev, dist: hit.dist, pt: hit.pt };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Generates a realistic tight parallel siding (single spur OR double-ended tie-back loop)
+ * close to the mainline without any horseshoe U-turn curves.
+ */
+export function buildParallelSpurPreset(params: {
+  dock?: DockRect;
+  mainDeg: number;
+  carKey: string;
+  wantCars: number;
+  doubleEnded: boolean;
+}): { nodes: SplineNode[]; segs: SplineSeg[]; dock: DockRect } {
+  const { dock, mainDeg, carKey, wantCars, doubleEnded } = params;
+  const car = CARS_CATALOG[carKey] || CARS_CATALOG.box50;
+  const spotLen = Math.max(460, Math.min(1800, wantCars * car.len + 60));
+
+  const m = mainAxis(mainDeg);
+  const nx = -m.uy;
+  const ny = m.ux;
+
+  // Offset perpendicular to mainline: close & practical (~340 ft)
+  const spurOffset = 340;
+  const leadAlong = 520;
+  const dockMidAlong = dock ? ((dock.x + dock.w / 2 - m.cx) * m.ux + (dock.y + dock.h / 2 - m.cy) * m.uy) : 120;
+
+  const sStart = Math.max(-1350, dockMidAlong - spotLen / 2);
+  const sEnd = Math.min(1350, sStart + spotLen);
+  const turnoutAAlong = Math.max(-1550, sStart - leadAlong);
+  const turnoutBAlong = Math.min(1550, sEnd + leadAlong);
+
+  const onMain = (along: number): Pt => [m.cx + m.ux * along, m.cy + m.uy * along];
+  const onSiding = (along: number): Pt => [m.cx + m.ux * along + nx * spurOffset, m.cy + m.uy * along + ny * spurOffset];
+
+  const nodes: SplineNode[] = [
+    { id: 'sp-n0', pt: onMain(turnoutAAlong) },
+    { id: 'sp-n1', pt: onSiding(sStart) },
+    { id: 'sp-n2', pt: onSiding(sEnd) },
+  ];
+  const segs: SplineSeg[] = [
+    { id: 'sp-s1', aId: 'sp-n0', bId: 'sp-n1', straight: false },
+    { id: 'sp-s2', aId: 'sp-n1', bId: 'sp-n2', straight: true },
+  ];
+
+  if (doubleEnded) {
+    nodes.push({ id: 'sp-n3', pt: onMain(turnoutBAlong) });
+    segs.push({ id: 'sp-s3', aId: 'sp-n2', bId: 'sp-n3', straight: false });
+  }
+
+  const dkCenterAlong = (sStart + sEnd) / 2;
+  const dkCenterOff = spurOffset + 195;
+  const dkCx = m.cx + m.ux * dkCenterAlong + nx * dkCenterOff;
+  const dkCy = m.cy + m.uy * dkCenterAlong + ny * dkCenterOff;
+  const dkW = Math.max(spotLen * 0.92, 520);
+  const dkH = 260;
+
+  const alignedDock: DockRect = dock
+    ? { ...dock, rot: m.th }
+    : { x: dkCx - dkW / 2, y: dkCy - dkH / 2, w: dkW, h: dkH, rot: m.th };
+
+  return { nodes, segs, dock: alignedDock };
+}
+
+/**
+ * Smooth Catmull-Rom / Trainz spline path generator for screen-space polylines (Step 1 Aerial Map),
+ * respecting straight-locked segments cleanly.
+ */
+export function smoothSplinePath(pts: Pt[], straightFlags?: boolean[]): Pt[] {
+  if (pts.length < 2) return pts;
+  if (pts.length === 2) return pts;
+
+  const out: Pt[] = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (straightFlags?.[i]) {
+      out.push(b);
+      continue;
+    }
+
+    const chord = vecNorm(b[0] - a[0], b[1] - a[1]);
+    const L = dist2(a, b);
+    if (L < 3) {
+      out.push(b);
+      continue;
+    }
+
+    let tanA = chord;
+    if (i > 0) {
+      if (straightFlags?.[i - 1]) {
+        tanA = vecNorm(a[0] - pts[i - 1][0], a[1] - pts[i - 1][1]);
+      } else {
+        tanA = vecNorm(b[0] - pts[i - 1][0], b[1] - pts[i - 1][1]);
+      }
+      if (tanA[0] * chord[0] + tanA[1] * chord[1] < 0) tanA = chord;
+    }
+
+    let tanB = chord;
+    if (i < pts.length - 2) {
+      if (straightFlags?.[i + 1]) {
+        tanB = vecNorm(pts[i + 2][0] - b[0], pts[i + 2][1] - b[1]);
+      } else {
+        tanB = vecNorm(pts[i + 2][0] - a[0], pts[i + 2][1] - a[1]);
+      }
+      if (tanB[0] * chord[0] + tanB[1] * chord[1] < 0) tanB = chord;
+    }
+
+    const h = L * 0.34;
+    const p1: Pt = [a[0] + tanA[0] * h, a[1] + tanA[1] * h];
+    const p2: Pt = [b[0] - tanB[0] * h, b[1] - tanB[1] * h];
+    const steps = 12;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const mt = 1 - t;
+      out.push([
+        mt * mt * mt * a[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * b[0],
+        mt * mt * mt * a[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * b[1],
+      ]);
+    }
+  }
+  return out;
+}

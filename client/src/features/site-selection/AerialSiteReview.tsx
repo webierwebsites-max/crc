@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   Search,
   MapPin,
@@ -6,7 +6,7 @@ import {
   ExternalLink,
   AlertTriangle,
   Crosshair,
-  GitCommit,
+  GitBranch,
   Route,
   Undo2,
   RotateCcw,
@@ -15,9 +15,11 @@ import {
   Lock,
   Unlock,
   Layers,
+  Minus,
+  Move,
 } from 'lucide-react';
-import { QUICK_CORRIDORS, type QuickCorridor } from './siteSelectionData';
 import { useCms } from '../../context/CmsContext';
+import { QUICK_CORRIDORS, type QuickCorridor } from './siteSelectionData';
 import {
   type Pt,
   type DetectedRailLine,
@@ -25,8 +27,10 @@ import {
   projectMercator,
   unprojectMercator,
   ringFt,
-  pathFt,
+  haversineFt,
   pointToPathFt,
+  pointToSegDist,
+  dist2,
   geocodeLocation,
   detectNearbyRailroads,
   findNearestDetectedTrack,
@@ -49,6 +53,30 @@ interface AerialSiteReviewProps {
   externalFocusSite?: { name: string; address: string; lat: number; lng: number } | null;
 }
 
+interface MapSplineNode {
+  id: string;
+  pt: Pt; // [lng, lat]
+}
+
+interface MapSplineSeg {
+  id: string;
+  aId: string;
+  bId: string;
+  kind: 'rail' | 'route';
+  straight: boolean;
+}
+
+interface MapSnapHit {
+  screenPt: Pt;
+  lngLat: Pt;
+  kind: 'node' | 'seg' | 'osm';
+  nodeId?: string;
+  segId?: string;
+  osmTangent?: Pt;
+}
+
+type AerialTool = 'site' | 'rail' | 'route' | 'straighten' | 'move';
+
 const TILE_SOURCES = {
   sat: {
     url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
@@ -64,11 +92,17 @@ const TILE_SOURCES = {
   },
 };
 
+const normVec = (dx: number, dy: number): Pt => {
+  const L = Math.hypot(dx, dy);
+  return L > 1e-6 ? [dx / L, dy / L] : [1, 0];
+};
+
 export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlanner, externalFocusSite }) => {
   const { cms } = useCms();
-  const quickCorridors = cms.siteSelection?.quickCorridors && cms.siteSelection.quickCorridors.length > 0
-    ? cms.siteSelection.quickCorridors
-    : QUICK_CORRIDORS;
+  const quickCorridors =
+    cms.siteSelection?.quickCorridors && cms.siteSelection.quickCorridors.length > 0
+      ? cms.siteSelection.quickCorridors
+      : QUICK_CORRIDORS;
   const defaultCorridor = quickCorridors[0];
 
   const [query, setQuery] = useState<string>(defaultCorridor.address);
@@ -85,23 +119,36 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
   const [showDetectedRail, setShowDetectedRail] = useState<boolean>(true);
   const [useFallbackTiles, setUseFallbackTiles] = useState<boolean>(false);
 
-  const [activeTool, setActiveTool] = useState<'site' | 'rail' | 'route' | null>('site');
+  const [activeTool, setActiveTool] = useState<AerialTool>('site');
   const [touchDrawLocked, setTouchDrawLocked] = useState<boolean>(false);
   const [sitePin, setSitePin] = useState<Pt | null>([defaultCorridor.lng, defaultCorridor.lat]);
-  const [tracedRail, setTracedRail] = useState<Pt[]>([]);
-  const [drawnRoute, setDrawnRoute] = useState<Pt[]>([]);
+
+  // Trainz-style Spline Graph in [lng, lat] coordinates
+  const [mapNodes, setMapNodes] = useState<MapSplineNode[]>([]);
+  const [mapSegs, setMapSegs] = useState<MapSplineSeg[]>([]);
+  const [undoStack, setUndoStack] = useState<Array<{ nodes: MapSplineNode[]; segs: MapSplineSeg[]; pin: Pt | null }>>([]);
+  const [draftStart, setDraftStart] = useState<{ lngLat: Pt; snap: MapSnapHit | null } | null>(null);
+  const [hoverScreenPt, setHoverScreenPt] = useState<Pt | null>(null);
+  const [hoveredSegId, setHoveredSegId] = useState<string | null>(null);
 
   const [detectedLines, setDetectedLines] = useState<DetectedRailLine[]>([]);
   const [detectingRail, setDetectingRail] = useState<boolean>(false);
   const [railDetectionNote, setRailDetectionNote] = useState<string>('');
 
+  const idSeqRef = useRef<number>(1);
+  const nextId = (p: string) => `${p}-${++idSeqRef.current}`;
+
   const mapHostRef = useRef<HTMLDivElement | null>(null);
   const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({ w: 800, h: 490 });
-  const dragStateRef = useRef<{ startPt: Pt; moved: number; isDown: boolean }>({
-    startPt: [0, 0],
-    moved: 0,
-    isDown: false,
-  });
+  const dragStateRef = useRef<{
+    mode: 'pan' | 'spline' | 'moveNode' | null;
+    startScreen: Pt;
+    lastScreen: Pt;
+    startSnap?: MapSnapHit | null;
+    movingNodeId?: string;
+    moved: number;
+    undoSaved?: boolean;
+  }>({ mode: null, startScreen: [0, 0], lastScreen: [0, 0], moved: 0 });
 
   useEffect(() => {
     const updateBox = () => {
@@ -116,6 +163,21 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
     window.addEventListener('resize', updateBox);
     return () => window.removeEventListener('resize', updateBox);
   }, [viewMode]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDraftStart(null);
+        dragStateRef.current.mode = null;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const pushMapUndo = useCallback(() => {
+    setUndoStack((prev) => [...prev.slice(-20), { nodes: mapNodes, segs: mapSegs, pin: sitePin }]);
+  }, [mapNodes, mapSegs, sitePin]);
 
   const runRailAutoDetect = useCallback(async (lng: number, lat: number) => {
     setDetectingRail(true);
@@ -135,7 +197,7 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
         setRailDetectionNote(`Detected ${lines.length} rail segment${lines.length > 1 ? 's' : ''} within 1 mile.`);
       }
     } else {
-      setRailDetectionNote('No mapped track geometry returned within 1 mile. Use "Trace Track" or adjust mainline bearing manually.');
+      setRailDetectionNote('No mapped track geometry returned within 1 mile. Use "Spline Rail" to trace track directly.');
     }
   }, []);
 
@@ -150,8 +212,9 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
     setCenter([externalFocusSite.lng, externalFocusSite.lat]);
     setSitePin([externalFocusSite.lng, externalFocusSite.lat]);
     setZoom(16);
-    setTracedRail([]);
-    setDrawnRoute([]);
+    setMapNodes([]);
+    setMapSegs([]);
+    setDraftStart(null);
     setStatusText(`FOCUSED ON ${externalFocusSite.name.toUpperCase()}`);
     setStatusTone('ok');
     runRailAutoDetect(externalFocusSite.lng, externalFocusSite.lat);
@@ -175,7 +238,151 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
     [center, effectiveZoom, boxSize]
   );
 
-  const tiles = React.useMemo(() => {
+  // Evaluate smooth screen-space spline curves for all map segments
+  const evaluatedMapSegs = useMemo(() => {
+    const nodeMap = new Map(mapNodes.map((n) => [n.id, n]));
+    const adjMap = new Map<string, MapSplineSeg[]>();
+    for (const s of mapSegs) {
+      if (!adjMap.has(s.aId)) adjMap.set(s.aId, []);
+      if (!adjMap.has(s.bId)) adjMap.set(s.bId, []);
+      adjMap.get(s.aId)!.push(s);
+      adjMap.get(s.bId)!.push(s);
+    }
+
+    const screenNodeMap = new Map(mapNodes.map((n) => [n.id, toScreen(n.pt)]));
+
+    const getScreenTangent = (nodeId: string, otherId: string, segId: string, isStart: boolean): Pt => {
+      const a = screenNodeMap.get(nodeId);
+      const b = screenNodeMap.get(otherId);
+      if (!a || !b) return [1, 0];
+      const chord = normVec(b[0] - a[0], b[1] - a[1]);
+      const neighbors = (adjMap.get(nodeId) || []).filter((s) => s.id !== segId);
+
+      const straightNb = neighbors.find((s) => s.straight);
+      if (straightNb) {
+        const nbOther = straightNb.aId === nodeId ? straightNb.bId : straightNb.aId;
+        const nbPt = screenNodeMap.get(nbOther);
+        if (nbPt) {
+          const fromNb = normVec(a[0] - nbPt[0], a[1] - nbPt[1]);
+          const aligned: Pt = fromNb[0] * chord[0] + fromNb[1] * chord[1] >= -0.15 ? fromNb : [-fromNb[0], -fromNb[1]];
+          return isStart ? aligned : [-aligned[0], -aligned[1]];
+        }
+      }
+
+      if (neighbors.length > 0) {
+        let bestDir: Pt | null = null;
+        let bestDot = -2;
+        for (const nb of neighbors) {
+          const nbOther = nb.aId === nodeId ? nb.bId : nb.aId;
+          const nbPt = screenNodeMap.get(nbOther);
+          if (!nbPt) continue;
+          const cr = normVec(b[0] - nbPt[0], b[1] - nbPt[1]);
+          const align = cr[0] * chord[0] + cr[1] * chord[1];
+          if (align > bestDot) {
+            bestDot = align;
+            bestDir = cr;
+          }
+        }
+        if (bestDir && bestDot > 0.15) return isStart ? bestDir : [-bestDir[0], -bestDir[1]];
+      }
+
+      return isStart ? chord : [-chord[0], -chord[1]];
+    };
+
+    return mapSegs
+      .map((seg) => {
+        const aLl = nodeMap.get(seg.aId)?.pt;
+        const bLl = nodeMap.get(seg.bId)?.pt;
+        const a = screenNodeMap.get(seg.aId);
+        const b = screenNodeMap.get(seg.bId);
+        if (!aLl || !bLl || !a || !b) return null;
+
+        const chordPx = dist2(a, b);
+        let screenPoly: Pt[] = [a, b];
+
+        if (!seg.straight && chordPx >= 6) {
+          const tA = getScreenTangent(seg.aId, seg.bId, seg.id, true);
+          const tB = getScreenTangent(seg.bId, seg.aId, seg.id, false);
+          const h = Math.min(chordPx * 0.36, 140);
+          const p1: Pt = [a[0] + tA[0] * h, a[1] + tA[1] * h];
+          const p2: Pt = [b[0] - tB[0] * h, b[1] - tB[1] * h];
+          const steps = Math.max(12, Math.min(28, Math.ceil(chordPx / 12)));
+          screenPoly = [];
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const mt = 1 - t;
+            screenPoly.push([
+              mt * mt * mt * a[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * b[0],
+              mt * mt * mt * a[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * b[1],
+            ]);
+          }
+        }
+
+        // Convert screen poly back for accurate curved footage measurement
+        let ft = 0;
+        const geoPts = screenPoly.map((sp) => toLngLat(sp[0], sp[1]));
+        for (let i = 1; i < geoPts.length; i++) ft += haversineFt(geoPts[i - 1], geoPts[i]);
+
+        return { seg, a, b, aLl, bLl, screenPoly, geoPts, ft };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [mapNodes, mapSegs, toScreen, toLngLat]);
+
+  const snapScreenPoint = useCallback(
+    (screenPt: Pt, isTouch: boolean, skipNodeId?: string): MapSnapHit | null => {
+      const nodeR = isTouch ? 24 : 15;
+      const lineR = isTouch ? 20 : 13;
+      let best: { d: number; hit: MapSnapHit } | null = null;
+
+      for (const n of mapNodes) {
+        if (n.id === skipNodeId) continue;
+        const sp = toScreen(n.pt);
+        const d = dist2(screenPt, sp);
+        if (d < nodeR && (!best || d < best.d)) {
+          best = { d, hit: { screenPt: sp, lngLat: n.pt, kind: 'node', nodeId: n.id } };
+        }
+      }
+
+      for (const ev of evaluatedMapSegs) {
+        if (skipNodeId && (ev.seg.aId === skipNodeId || ev.seg.bId === skipNodeId)) continue;
+        for (let i = 1; i < ev.screenPoly.length; i++) {
+          const hit = pointToSegDist(screenPt, ev.screenPoly[i - 1], ev.screenPoly[i]);
+          if (hit.dist < lineR && (!best || hit.dist < best.d)) {
+            best = {
+              d: hit.dist,
+              hit: { screenPt: hit.pt, lngLat: toLngLat(hit.pt[0], hit.pt[1]), kind: 'seg', segId: ev.seg.id },
+            };
+          }
+        }
+      }
+
+      if (showDetectedRail) {
+        for (const line of detectedLines) {
+          for (let i = 1; i < line.coords.length; i++) {
+            const pA = toScreen(line.coords[i - 1]);
+            const pB = toScreen(line.coords[i]);
+            const hit = pointToSegDist(screenPt, pA, pB);
+            if (hit.dist < lineR && (!best || hit.dist < best.d)) {
+              best = {
+                d: hit.dist,
+                hit: {
+                  screenPt: hit.pt,
+                  lngLat: toLngLat(hit.pt[0], hit.pt[1]),
+                  kind: 'osm',
+                  osmTangent: normVec(pB[0] - pA[0], pB[1] - pA[1]),
+                },
+              };
+            }
+          }
+        }
+      }
+
+      return best ? best.hit : null;
+    },
+    [mapNodes, evaluatedMapSegs, detectedLines, showDetectedRail, toScreen, toLngLat]
+  );
+
+  const tiles = useMemo(() => {
     const src = TILE_SOURCES[baseLayer];
     const z = effectiveZoom;
     const c = projectMercator(center[0], center[1], z);
@@ -227,8 +434,9 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
     setCenter([result.lng, result.lat]);
     setSitePin([result.lng, result.lat]);
     setZoom(17);
-    setTracedRail([]);
-    setDrawnRoute([]);
+    setMapNodes([]);
+    setMapSegs([]);
+    setDraftStart(null);
     setMatchedAddr(result.matchedAddress);
     setStatusText(`MATCHED (${result.source.toUpperCase()}): ${result.matchedAddress.toUpperCase()}`);
     setStatusTone('ok');
@@ -241,8 +449,9 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
     setCenter([cor.lng, cor.lat]);
     setSitePin([cor.lng, cor.lat]);
     setZoom(16);
-    setTracedRail([]);
-    setDrawnRoute([]);
+    setMapNodes([]);
+    setMapSegs([]);
+    setDraftStart(null);
     setStatusText(`CORRIDOR SELECTED: ${cor.label.toUpperCase()}`);
     setStatusTone('ok');
     runRailAutoDetect(cor.lng, cor.lat);
@@ -254,55 +463,240 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
     return [clientX - rect.left, clientY - rect.top];
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    dragStateRef.current = {
-      startPt: getRelPt(e.clientX, e.clientY),
-      moved: 0,
-      isDown: true,
+  const commitMapSegment = (
+    startLl: Pt,
+    startSnap: MapSnapHit | null,
+    endLl: Pt,
+    endSnap: MapSnapHit | null,
+    kind: 'rail' | 'route'
+  ) => {
+    const aScreen = toScreen(startLl);
+    const bScreen = toScreen(endLl);
+    if (dist2(aScreen, bScreen) < 8) return;
+
+    pushMapUndo();
+    const workingNodes = [...mapNodes];
+    const workingSegs = [...mapSegs];
+
+    const resolveEndpoint = (ll: Pt, snap: MapSnapHit | null): string => {
+      if (snap?.kind === 'node' && snap.nodeId && workingNodes.some((n) => n.id === snap.nodeId)) {
+        return snap.nodeId;
+      }
+      if (snap?.kind === 'seg' && snap.segId) {
+        const sIdx = workingSegs.findIndex((s) => s.id === snap.segId);
+        if (sIdx !== -1) {
+          const orig = workingSegs[sIdx];
+          const jNode: MapSplineNode = { id: nextId('mn'), pt: snap.lngLat };
+          workingNodes.push(jNode);
+          workingSegs.splice(
+            sIdx,
+            1,
+            { id: nextId('ms'), aId: orig.aId, bId: jNode.id, kind: orig.kind, straight: orig.straight },
+            { id: nextId('ms'), aId: jNode.id, bId: orig.bId, kind: orig.kind, straight: orig.straight }
+          );
+          return jNode.id;
+        }
+      }
+      const created: MapSplineNode = { id: nextId('mn'), pt: snap ? snap.lngLat : ll };
+      workingNodes.push(created);
+      return created.id;
     };
+
+    const aId = resolveEndpoint(startLl, startSnap);
+    const bId = resolveEndpoint(endLl, endSnap);
+    if (aId === bId) return;
+
+    workingSegs.push({
+      id: nextId('ms'),
+      aId,
+      bId,
+      kind,
+      straight: false,
+    });
+
+    setMapNodes(workingNodes);
+    setMapSegs(workingSegs);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const isTouch = e.pointerType === 'touch';
+    const p = getRelPt(e.clientX, e.clientY);
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+
+    if (activeTool === 'straighten') {
+      let bestId: string | null = null;
+      let bestDist = isTouch ? 24 : 14;
+      for (const ev of evaluatedMapSegs) {
+        for (let i = 1; i < ev.screenPoly.length; i++) {
+          const hit = pointToSegDist(p, ev.screenPoly[i - 1], ev.screenPoly[i]);
+          if (hit.dist < bestDist) {
+            bestDist = hit.dist;
+            bestId = ev.seg.id;
+          }
+        }
+      }
+      if (bestId) {
+        pushMapUndo();
+        setMapSegs((prev) => prev.map((s) => (s.id === bestId ? { ...s, straight: !s.straight } : s)));
+      }
+      return;
+    }
+
+    if (activeTool === 'move') {
+      const hit = snapScreenPoint(p, isTouch);
+      if (hit?.kind === 'node' && hit.nodeId) {
+        dragStateRef.current = {
+          mode: 'moveNode',
+          startScreen: p,
+          lastScreen: p,
+          movingNodeId: hit.nodeId,
+          moved: 0,
+          undoSaved: false,
+        };
+        return;
+      }
+      dragStateRef.current = { mode: 'pan', startScreen: p, lastScreen: p, moved: 0 };
+      return;
+    }
+
+    if (activeTool === 'rail' || activeTool === 'route') {
+      if (isTouch && !touchDrawLocked) {
+        dragStateRef.current = { mode: 'pan', startScreen: p, lastScreen: p, moved: 0 };
+        return;
+      }
+
+      const snap = snapScreenPoint(p, isTouch, draftStart?.snap?.nodeId);
+      const resolvedLl = snap ? snap.lngLat : toLngLat(p[0], p[1]);
+
+      if (draftStart) {
+        commitMapSegment(draftStart.lngLat, draftStart.snap, resolvedLl, snap, activeTool);
+        setDraftStart(null);
+        dragStateRef.current = { mode: null, startScreen: p, lastScreen: p, moved: 0 };
+        return;
+      }
+
+      dragStateRef.current = {
+        mode: 'spline',
+        startScreen: snap ? snap.screenPt : p,
+        lastScreen: p,
+        startSnap: snap,
+        moved: 0,
+      };
+      return;
+    }
+
+    // activeTool === 'site' -> drag pans map, single click moves facility pin
+    dragStateRef.current = { mode: 'pan', startScreen: p, lastScreen: p, moved: 0 };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.isDown) return;
-    if (e.pointerType === 'touch' && !touchDrawLocked) return;
+    const isTouch = e.pointerType === 'touch';
     const p = getRelPt(e.clientX, e.clientY);
-    const dx = p[0] - dragStateRef.current.startPt[0];
-    const dy = p[1] - dragStateRef.current.startPt[1];
-    dragStateRef.current.moved += Math.abs(dx) + Math.abs(dy);
-    const c = projectMercator(center[0], center[1], effectiveZoom);
-    const nextCenter = unprojectMercator(c[0] - dx, c[1] - dy, effectiveZoom);
-    setCenter(nextCenter);
-    dragStateRef.current.startPt = p;
+    setHoverScreenPt(p);
+
+    if (activeTool === 'straighten') {
+      let bestId: string | null = null;
+      let bestDist = isTouch ? 24 : 14;
+      for (const ev of evaluatedMapSegs) {
+        for (let i = 1; i < ev.screenPoly.length; i++) {
+          const hit = pointToSegDist(p, ev.screenPoly[i - 1], ev.screenPoly[i]);
+          if (hit.dist < bestDist) {
+            bestDist = hit.dist;
+            bestId = ev.seg.id;
+          }
+        }
+      }
+      setHoveredSegId(bestId);
+    } else if (hoveredSegId) {
+      setHoveredSegId(null);
+    }
+
+    if (!dragStateRef.current.mode) return;
+
+    if (dragStateRef.current.mode === 'moveNode' && dragStateRef.current.movingNodeId) {
+      const mId = dragStateRef.current.movingNodeId;
+      dragStateRef.current.moved += dist2(dragStateRef.current.lastScreen, p);
+      dragStateRef.current.lastScreen = p;
+      if (!dragStateRef.current.undoSaved && dragStateRef.current.moved > 3) {
+        pushMapUndo();
+        dragStateRef.current.undoSaved = true;
+      }
+      const nextLl = toLngLat(p[0], p[1]);
+      setMapNodes((prev) => prev.map((n) => (n.id === mId ? { ...n, pt: nextLl } : n)));
+      return;
+    }
+
+    if (dragStateRef.current.mode === 'spline') {
+      dragStateRef.current.moved = Math.max(dragStateRef.current.moved, dist2(dragStateRef.current.startScreen, p));
+      dragStateRef.current.lastScreen = p;
+      return;
+    }
+
+    if (dragStateRef.current.mode === 'pan') {
+      if (isTouch && activeTool === 'site' && touchDrawLocked) return;
+      const dx = p[0] - dragStateRef.current.lastScreen[0];
+      const dy = p[1] - dragStateRef.current.lastScreen[1];
+      dragStateRef.current.moved += Math.abs(dx) + Math.abs(dy);
+      const c = projectMercator(center[0], center[1], effectiveZoom);
+      setCenter(unprojectMercator(c[0] - dx, c[1] - dy, effectiveZoom));
+      dragStateRef.current.lastScreen = p;
+    }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.isDown) return;
-    const wasDrag = dragStateRef.current.moved > 6;
-    dragStateRef.current.isDown = false;
-    if (wasDrag || !activeTool) return;
-
+    const isTouch = e.pointerType === 'touch';
+    const mode = dragStateRef.current.mode;
+    if (!mode) return;
     const p = getRelPt(e.clientX, e.clientY);
-    const ll = toLngLat(p[0], p[1]);
-    if (activeTool === 'site') setSitePin(ll);
-    else if (activeTool === 'rail') setTracedRail((prev) => [...prev, ll]);
-    else if (activeTool === 'route') setDrawnRoute((prev) => [...prev, ll]);
+
+    if (mode === 'spline' && (activeTool === 'rail' || activeTool === 'route')) {
+      const d = dist2(dragStateRef.current.startScreen, p);
+      const startLl = toLngLat(dragStateRef.current.startScreen[0], dragStateRef.current.startScreen[1]);
+      if (d >= 16) {
+        const endSnap = snapScreenPoint(p, isTouch, dragStateRef.current.startSnap?.nodeId);
+        const endLl = endSnap ? endSnap.lngLat : toLngLat(p[0], p[1]);
+        commitMapSegment(startLl, dragStateRef.current.startSnap || null, endLl, endSnap, activeTool);
+        setDraftStart(null);
+      } else {
+        setDraftStart({ lngLat: startLl, snap: dragStateRef.current.startSnap || null });
+      }
+    } else if (mode === 'pan' && dragStateRef.current.moved < 6 && activeTool === 'site') {
+      pushMapUndo();
+      setSitePin(toLngLat(p[0], p[1]));
+    }
+
+    dragStateRef.current.mode = null;
   };
 
   const handleUndo = () => {
-    if (activeTool === 'route' && drawnRoute.length > 0) setDrawnRoute((prev) => prev.slice(0, -1));
-    else if (activeTool === 'rail' && tracedRail.length > 0) setTracedRail((prev) => prev.slice(0, -1));
-    else if (drawnRoute.length > 0) setDrawnRoute((prev) => prev.slice(0, -1));
-    else if (tracedRail.length > 0) setTracedRail((prev) => prev.slice(0, -1));
-    else setSitePin(null);
+    if (draftStart) {
+      setDraftStart(null);
+      return;
+    }
+    if (undoStack.length === 0) return;
+    const last = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setMapNodes(last.nodes);
+    setMapSegs(last.segs);
+    setSitePin(last.pin);
   };
+
+  const railEvSegs = evaluatedMapSegs.filter((s) => s.seg.kind === 'rail');
+  const routeEvSegs = evaluatedMapSegs.filter((s) => s.seg.kind === 'route');
+
+  const tracedRailLengthFt = railEvSegs.length > 0 ? railEvSegs.reduce((acc, s) => acc + s.ft, 0) : null;
+  const drawnRouteFt = routeEvSegs.length > 0 ? routeEvSegs.reduce((acc, s) => acc + s.ft, 0) : null;
 
   const activePoint = sitePin || center;
   const detectedNearest = detectedLines.length > 0 ? findNearestDetectedTrack(activePoint, detectedLines) : null;
-  const tracedDistFt = sitePin && tracedRail.length > 1 ? pointToPathFt(sitePin, tracedRail) : null;
-  const tracedRailLengthFt = tracedRail.length > 1 ? pathFt(tracedRail) : null;
-  const drawnRouteFt = drawnRoute.length > 1 ? pathFt(drawnRoute) : null;
-  const effectiveDistFt = tracedDistFt ?? detectedNearest?.distanceFt ?? null;
+  const tracedDistFt =
+    sitePin && railEvSegs.length > 0
+      ? railEvSegs.reduce((best, ev) => {
+          const d = pointToPathFt(sitePin, ev.geoPts);
+          return d != null && d < best ? d : best;
+        }, Infinity)
+      : null;
+  const effectiveDistFt = tracedDistFt != null && isFinite(tracedDistFt) ? tracedDistFt : detectedNearest?.distanceFt ?? null;
 
   const handleTransfer = () => {
     onSendToPlanner({
@@ -316,6 +710,16 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
       routeFt: drawnRouteFt != null ? Math.round(drawnRouteFt) : null,
     });
   };
+
+  const activeStartScreen = draftStart
+    ? toScreen(draftStart.lngLat)
+    : dragStateRef.current.mode === 'spline'
+    ? dragStateRef.current.startScreen
+    : null;
+  const liveSnap =
+    (activeTool === 'rail' || activeTool === 'route') && hoverScreenPt
+      ? snapScreenPoint(hoverScreenPt, false, draftStart?.snap?.nodeId)
+      : null;
 
   return (
     <div id="aerial-site-review">
@@ -426,7 +830,7 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
 
       {/* Main Split Map + Review Panel */}
       <div className="ss-aerial-grid">
-        {/* LEFT: Clean Toolbar + Map Viewport */}
+        {/* LEFT: Clean Spline Toolbar + Map Viewport */}
         <div className="ss-aerial-map-wrapper">
           {viewMode === 'interactive' && (
             <div className="ss-aerial-toolbar">
@@ -434,26 +838,57 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
                 <button
                   type="button"
                   className={`ss-map-tool-btn ${activeTool === 'site' ? 'active' : ''}`}
-                  onClick={() => setActiveTool(activeTool === 'site' ? null : 'site')}
+                  onClick={() => {
+                    setActiveTool('site');
+                    setDraftStart(null);
+                  }}
                 >
                   <Crosshair size={13} />
-                  Mark Facility
+                  Pan / Mark Site
                 </button>
                 <button
                   type="button"
                   className={`ss-map-tool-btn ${activeTool === 'rail' ? 'active' : ''}`}
-                  onClick={() => setActiveTool(activeTool === 'rail' ? null : 'rail')}
+                  onClick={() => {
+                    setActiveTool('rail');
+                    setDraftStart(null);
+                  }}
                 >
-                  <GitCommit size={13} />
-                  Trace Track
+                  <GitBranch size={13} />
+                  Spline Rail
                 </button>
                 <button
                   type="button"
                   className={`ss-map-tool-btn ${activeTool === 'route' ? 'active' : ''}`}
-                  onClick={() => setActiveTool(activeTool === 'route' ? null : 'route')}
+                  onClick={() => {
+                    setActiveTool('route');
+                    setDraftStart(null);
+                  }}
                 >
                   <Route size={13} />
-                  Draw Spur
+                  Spline Spur
+                </button>
+                <button
+                  type="button"
+                  className={`ss-map-tool-btn ${activeTool === 'straighten' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTool('straighten');
+                    setDraftStart(null);
+                  }}
+                >
+                  <Minus size={13} />
+                  Straighten
+                </button>
+                <button
+                  type="button"
+                  className={`ss-map-tool-btn ${activeTool === 'move' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTool('move');
+                    setDraftStart(null);
+                  }}
+                >
+                  <Move size={13} />
+                  Move Node
                 </button>
               </div>
 
@@ -466,8 +901,10 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
                   type="button"
                   className="ss-map-tool-btn"
                   onClick={() => {
-                    setTracedRail([]);
-                    setDrawnRoute([]);
+                    pushMapUndo();
+                    setMapNodes([]);
+                    setMapSegs([]);
+                    setDraftStart(null);
                   }}
                 >
                   <RotateCcw size={13} />
@@ -477,10 +914,10 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
                   type="button"
                   onClick={() => setTouchDrawLocked(!touchDrawLocked)}
                   className={`ss-map-tool-btn ${touchDrawLocked ? 'active' : ''}`}
-                  title="Toggle mobile pan/draw lock"
+                  title="Toggle touch draw lock on mobile"
                 >
                   {touchDrawLocked ? <Lock size={12} /> : <Unlock size={12} />}
-                  {touchDrawLocked ? 'Pan Lock: ON' : 'Touch Pan'}
+                  {touchDrawLocked ? 'Touch Draw: ON' : 'Touch Pan'}
                 </button>
               </div>
             </div>
@@ -491,11 +928,18 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
               <>
                 <div
                   ref={mapHostRef}
-                  className={`ss-aerial-tiles ${activeTool ? 'drawing' : ''}`}
-                  style={{ touchAction: touchDrawLocked ? 'none' : 'pan-y' }}
+                  className={`ss-aerial-tiles ${activeTool !== 'site' ? 'drawing' : ''}`}
+                  style={{
+                    touchAction: touchDrawLocked ? 'none' : 'pan-y',
+                    cursor: activeTool === 'move' ? 'grab' : activeTool === 'straighten' ? 'pointer' : activeTool === 'site' ? 'grab' : 'crosshair',
+                  }}
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
+                  onPointerLeave={() => {
+                    setHoverScreenPt(null);
+                    setHoveredSegId(null);
+                  }}
                 >
                   {tiles.map((t) => (
                     <img
@@ -555,50 +999,53 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
                         );
                       })}
 
-                    {tracedRail.length > 1 && (
-                      <>
-                        <path
-                          d={'M' + tracedRail.map((q) => toScreen(q).map((v) => v.toFixed(1)).join(',')).join('L')}
-                          fill="none"
-                          stroke="#FFFFFF"
-                          strokeWidth={5.5}
-                          strokeOpacity={0.85}
-                        />
-                        <path
-                          d={'M' + tracedRail.map((q) => toScreen(q).map((v) => v.toFixed(1)).join(',')).join('L')}
-                          fill="none"
-                          stroke="#F59E0B"
-                          strokeWidth={3}
-                        />
-                      </>
-                    )}
-                    {tracedRail.map((q, idx) => {
-                      const p = toScreen(q);
-                      return <circle key={`r-${idx}`} cx={p[0]} cy={p[1]} r={4.5} fill="#F59E0B" stroke="#FFFFFF" strokeWidth={1.8} />;
+                    {/* Spline Rail & Spur Segments */}
+                    {evaluatedMapSegs.map((ev) => {
+                      const d = 'M' + ev.screenPoly.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('L');
+                      const isRoute = ev.seg.kind === 'route';
+                      const isHov = hoveredSegId === ev.seg.id;
+                      const strokeCol = isHov ? '#059669' : isRoute ? '#AA2E1F' : '#F59E0B';
+                      return (
+                        <g key={ev.seg.id}>
+                          <path d={d} fill="none" stroke="#FFFFFF" strokeWidth={isHov ? 8 : 6} strokeOpacity={0.9} strokeLinecap="round" />
+                          <path
+                            d={d}
+                            fill="none"
+                            stroke={strokeCol}
+                            strokeWidth={isHov ? 4.5 : 3.2}
+                            strokeDasharray={isRoute && !ev.seg.straight ? '8 4' : undefined}
+                            strokeLinecap="round"
+                          />
+                        </g>
+                      );
                     })}
 
-                    {drawnRoute.length > 1 && (
-                      <>
-                        <path
-                          d={'M' + drawnRoute.map((q) => toScreen(q).map((v) => v.toFixed(1)).join(',')).join('L')}
-                          fill="none"
-                          stroke="#FFFFFF"
-                          strokeWidth={6}
-                          strokeOpacity={0.85}
-                        />
-                        <path
-                          d={'M' + drawnRoute.map((q) => toScreen(q).map((v) => v.toFixed(1)).join(',')).join('L')}
-                          fill="none"
-                          stroke="#AA2E1F"
-                          strokeWidth={3.5}
-                          strokeDasharray="9 5"
-                        />
-                      </>
-                    )}
-                    {drawnRoute.map((q, idx) => {
-                      const p = toScreen(q);
-                      return <circle key={`rt-${idx}`} cx={p[0]} cy={p[1]} r={4.5} fill="#AA2E1F" stroke="#FFFFFF" strokeWidth={1.8} />;
+                    {/* Spline Nodes */}
+                    {mapNodes.map((n) => {
+                      const p = toScreen(n.pt);
+                      return (
+                        <circle key={n.id} cx={p[0]} cy={p[1]} r={5} fill="#FFFFFF" stroke="#0A0A09" strokeWidth={2} />
+                      );
                     })}
+
+                    {/* Live Spline Preview & Snap Target */}
+                    {liveSnap && (
+                      <circle cx={liveSnap.screenPt[0]} cy={liveSnap.screenPt[1]} r={8} fill="none" stroke="#059669" strokeWidth={2.5} />
+                    )}
+                    {activeStartScreen && hoverScreenPt && (
+                      <line
+                        x1={activeStartScreen[0]}
+                        y1={activeStartScreen[1]}
+                        x2={(liveSnap?.screenPt || hoverScreenPt)[0]}
+                        y2={(liveSnap?.screenPt || hoverScreenPt)[1]}
+                        stroke="#D97706"
+                        strokeWidth={2.8}
+                        strokeDasharray="6 4"
+                      />
+                    )}
+                    {activeStartScreen && (
+                      <circle cx={activeStartScreen[0]} cy={activeStartScreen[1]} r={6} fill="#D97706" stroke="#FFFFFF" strokeWidth={2} />
+                    )}
 
                     {sitePin &&
                       (() => {
@@ -687,7 +1134,7 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
               <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#0A0A09' }}>Preliminary Desktop Review</h3>
             </div>
             <p style={{ fontSize: '0.82rem', color: '#64748B', marginBottom: '1rem' }}>
-              Tap &ldquo;Mark Facility&rdquo; on the aerial map to drop your site pin, then trace or auto-detect nearby rail lines.
+              Click &ldquo;Spline Rail&rdquo; or &ldquo;Spline Spur&rdquo; to drag track sections off the corridor, click an end to extend, or use &ldquo;Straighten&rdquo; on tangent segments.
             </p>
 
             <div
@@ -741,13 +1188,13 @@ export const AerialSiteReview: React.FC<AerialSiteReviewProps> = ({ onSendToPlan
               </div>
               {tracedRailLengthFt != null && (
                 <div className="ss-metric-row">
-                  <span className="ss-metric-label">Traced Track Length</span>
+                  <span className="ss-metric-label">Spline Rail Traced</span>
                   <span className="ss-metric-val">{nf(tracedRailLengthFt)} ft</span>
                 </div>
               )}
               {drawnRouteFt != null && (
                 <div className="ss-metric-row">
-                  <span className="ss-metric-label">Sketched Spur Route</span>
+                  <span className="ss-metric-label">Spline Spur Length</span>
                   <span className="ss-metric-val">{nf(drawnRouteFt)} ft</span>
                 </div>
               )}

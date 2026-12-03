@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   Undo2,
   RotateCcw,
@@ -9,21 +9,29 @@ import {
   Compass,
   CheckCircle2,
   AlertCircle,
+  GitBranch,
+  Minus,
+  Move,
+  Square,
 } from 'lucide-react';
 import { useCms } from '../../context/CmsContext';
 import { CARS_CATALOG } from './siteSelectionData';
 import {
   type Pt,
   type DockRect,
-  type TrackPiece,
+  type SplineNode,
+  type SplineSeg,
+  type SplineSnapHit,
   PL_CONST,
   dist2,
   nrm,
-  geomOf,
   mainAxis,
-  snapTarget,
-  findJunctions,
-  snapTrackTogether,
+  bearingRad,
+  evaluateSplineGraph,
+  nearestSplineSnap,
+  nearestSegOnGraph,
+  buildParallelSpurPreset,
+  isPointOnMainline,
   nf,
   usdK,
 } from './trackMath';
@@ -45,6 +53,14 @@ interface SpurAlignmentPlannerProps {
   onSendLayoutToForm: (state: PlannerSyncState) => void;
 }
 
+interface PlannerSnapshot {
+  nodes: SplineNode[];
+  segs: SplineSeg[];
+  docks: DockRect[];
+}
+
+type PlannerTool = 'spline' | 'straighten' | 'move' | 'dock';
+
 export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
   activeSite,
   onClearSite,
@@ -52,17 +68,26 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
   onSendLayoutToForm,
 }) => {
   const { cms } = useCms();
-  const [tool, setTool] = useState<'dock' | 'arc' | 'seg'>('arc');
-  const [docks, setDocks] = useState<DockRect[]>([{ x: 1180, y: 1080, w: 1000, h: 300, rot: 0 }]);
-  const [pieces, setPieces] = useState<TrackPiece[]>([
-    { t: 'arc', pts: [[820, 560], [980, 880], [1240, 1010]] },
-    { t: 'seg', pts: [[1260, 1500], [2160, 1520]] },
-  ]);
-  const [draft, setDraft] = useState<Pt[]>([]);
+
+  const initialPreset = useMemo(
+    () => buildParallelSpurPreset({ mainDeg: 0, carKey: 'box50', wantCars: 8, doubleEnded: false }),
+    []
+  );
+
+  const [tool, setTool] = useState<PlannerTool>('spline');
+  const [docks, setDocks] = useState<DockRect[]>([initialPreset.dock]);
+  const [nodes, setNodes] = useState<SplineNode[]>(initialPreset.nodes);
+  const [segs, setSegs] = useState<SplineSeg[]>(initialPreset.segs);
+  const [undoStack, setUndoStack] = useState<PlannerSnapshot[]>([]);
+
+  const [draftStart, setDraftStart] = useState<{ pt: Pt; snap: SplineSnapHit | null } | null>(null);
   const [dockDraft, setDockDraft] = useState<DockRect | null>(null);
   const [hoverPt, setHoverPt] = useState<Pt | null>(null);
-  const [snapMessage, setSnapMessage] = useState<string | null>(null);
-  const [snapError, setSnapError] = useState<string | null>(null);
+  const [hoveredSegId, setHoveredSegId] = useState<string | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusErr, setStatusErr] = useState<string | null>(null);
 
   const [mobileDrawMode, setMobileDrawMode] = useState<boolean>(false);
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
@@ -70,71 +95,114 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
   const [mainDeg, setMainDeg] = useState<number>(0);
   const [minRadius, setMinRadius] = useState<number>(400);
   const [turnoutNum, setTurnoutNum] = useState<number>(9);
-  const [alignPref, setAlignPref] = useState<'short' | 'straight'>('short');
   const [dockRotDeg, setDockRotDeg] = useState<number>(0);
 
   const [carKey, setCarKey] = useState<string>('box50');
   const [wantCars, setWantCars] = useState<number>(8);
   const [unsureCars, setUnsureCars] = useState<boolean>(false);
 
+  const nextIdRef = useRef<number>(100);
+  const genId = (prefix: string) => `${prefix}-${++nextIdRef.current}`;
+
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
-    kind: 'dock' | 'vertex' | null;
+    kind: 'dock' | 'node' | 'spline' | null;
     startPt?: Pt;
-    vertex?: { pieceIdx: number; ptIdx: number };
-    lastPt?: Pt;
+    nodeId?: string;
+    startSnap?: SplineSnapHit | null;
     moved: number;
+    snapshotSaved?: boolean;
   }>({ kind: null, moved: 0 });
 
   useEffect(() => {
-    if (activeSite?.detectedBearingDeg != null) {
-      setMainDeg(activeSite.detectedBearingDeg);
-    }
+    if (!activeSite) return;
+    const deg = activeSite.detectedBearingDeg != null ? activeSite.detectedBearingDeg : 0;
+    setMainDeg(deg);
+    const aligned = buildParallelSpurPreset({
+      mainDeg: deg,
+      carKey,
+      wantCars: unsureCars ? 8 : wantCars,
+      doubleEnded: false,
+    });
+    setNodes(aligned.nodes);
+    setSegs(aligned.segs);
+    setDocks([aligned.dock]);
+    setDockRotDeg(Math.round(((aligned.dock.rot || 0) * 180) / Math.PI));
+    setDraftStart(null);
+    setStatusMsg(`Mainline angled to ${deg}° for ${activeSite.name}. Pull splines or tie back into the mainline.`);
   }, [activeSite]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDraftStart(null);
+        dragRef.current = { kind: null, moved: 0 };
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const pushUndo = useCallback(() => {
+    setUndoStack((prev) => [...prev.slice(-24), { nodes, segs, docks }]);
+  }, [nodes, segs, docks]);
+
+  const evalGraph = useMemo(
+    () => evaluateSplineGraph(nodes, segs, mainDeg, turnoutNum),
+    [nodes, segs, mainDeg, turnoutNum]
+  );
 
   const analysis = useMemo(() => {
     const car = CARS_CATALOG[carKey] || CARS_CATALOG.box50;
-    const jns = findJunctions(mainDeg, pieces);
-    let totalFt = jns.length * PL_CONST.turnoutLead;
-    let curveFt = 0;
-    let tightest = Infinity;
+    const { segments, junctions, totalFt, curveFt, straightFt, tightestR, longestStraight } = evalGraph;
+    const carsHeld = longestStraight ? Math.max(0, Math.floor((longestStraight.len - 30) / car.len)) : 0;
 
-    const pieceDetails = pieces.map((pc) => {
-      const gm = geomOf(pc);
-      totalFt += gm.len;
-      if (pc.t === 'arc' && isFinite(gm.R)) {
-        curveFt += gm.len;
-        tightest = Math.min(tightest, gm.R);
-      }
-      return { pc, gm };
-    });
-
-    const straightSegs = pieces.filter((p) => p.t === 'seg');
-    const longestSeg = straightSegs.reduce<TrackPiece | null>(
-      (a, p) => (!a || geomOf(p).len > geomOf(a).len ? p : a),
-      null
-    );
-    const longestLen = longestSeg ? geomOf(longestSeg).len : 0;
-    const carsHeld = longestSeg ? Math.max(0, Math.floor((longestLen - 30) / car.len)) : 0;
+    const cRates = cms.siteSelection?.trackCostConstants;
+    const newLo = cRates?.newLo ?? 190;
+    const newHi = cRates?.newHi ?? 340;
+    const turnLo = cRates?.turnLo ?? 115000;
+    const turnHi = cRates?.turnHi ?? 235000;
+    const derailLo = cRates?.derailLo ?? 9000;
+    const derailHi = cRates?.derailHi ?? 22000;
+    const soft = cRates?.soft ?? 0.14;
 
     const earth = 1.25;
-    const trkLo = totalFt * 190 * earth;
-    const trkHi = totalFt * 340 * earth;
+    const trkLo = totalFt * newLo * earth;
+    const trkHi = totalFt * newHi * earth;
     const prem = curveFt * 22 * earth;
-    const lo = (trkLo + prem * 0.6 + jns.length * (115000 + 9000)) * 1.14;
-    const hi = (trkHi + prem * 1.4 + jns.length * (235000 + 22000)) * 1.14;
+    const turnoutCnt = junctions.length;
+    const lo = (trkLo + prem * 0.6 + turnoutCnt * (turnLo + derailLo)) * (1 + soft);
+    const hi = (trkHi + prem * 1.4 + turnoutCnt * (turnHi + derailHi)) * (1 + soft);
+
+    const hasMainConn = junctions.some((j) => j.on === 'main');
+    const isTieBack = junctions.filter((j) => j.on === 'main').length >= 2;
 
     const summaryText = [
-      `Conceptual Layout (${activeSite ? activeSite.name : 'Custom Facility'}):`,
+      `Conceptual Spline Layout (${activeSite ? activeSite.name : 'Custom Facility'}):`,
       `- Mainline bearing: ${mainDeg}°`,
-      `- Total track: ~${nf(Math.round(totalFt))} ft (${jns.length} No.${turnoutNum} turnout${jns.length === 1 ? '' : 's'})`,
-      `- Curve / tangent: ${nf(Math.round(curveFt))} ft curved / ${nf(Math.round(totalFt - curveFt))} ft tangent`,
-      `- Design car: ${car.name} (${unsureCars ? "Qty: I'm not sure — flexible sizing" : `${carsHeld} cars held on siding`})`,
-      docks.length ? `- Loading dock: ${nf(Math.round(docks[0].w))} x ${nf(Math.round(docks[0].h))} ft` : '- No dock drawn',
+      `- Total track: ~${nf(Math.round(totalFt))} ft (${turnoutCnt} No.${turnoutNum} turnout${turnoutCnt === 1 ? '' : 's'}${isTieBack ? ', double-ended tie-back' : ''})`,
+      `- Straight / curved: ${nf(Math.round(straightFt))} ft tangent / ${nf(Math.round(curveFt))} ft curved`,
+      `- Design car: ${car.name} (${unsureCars ? "Qty: I'm not sure — flexible sizing" : `${carsHeld} cars spotted on siding`})`,
+      docks.length ? `- Loading dock: ${nf(Math.round(docks[0].w))} x ${nf(Math.round(docks[0].h))} ft` : '- No dock placed',
     ].join('\n');
 
-    return { car, jns, totalFt, curveFt, tightest, pieceDetails, longestSeg, longestLen, carsHeld, lo, hi, summaryText };
-  }, [pieces, docks, mainDeg, turnoutNum, carKey, wantCars, unsureCars, activeSite]);
+    return {
+      car,
+      segments,
+      junctions,
+      totalFt,
+      curveFt,
+      straightFt,
+      tightestR,
+      longestStraight,
+      carsHeld,
+      lo,
+      hi,
+      hasMainConn,
+      isTieBack,
+      summaryText,
+    };
+  }, [evalGraph, carKey, turnoutNum, mainDeg, docks, unsureCars, activeSite, cms.siteSelection?.trackCostConstants]);
 
   const toSvgCoords = (clientX: number, clientY: number): Pt => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -142,14 +210,72 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
     return [((clientX - rect.left) / rect.width) * PL_CONST.W, ((clientY - rect.top) / rect.height) * PL_CONST.H];
   };
 
-  const hitVertex = (q: Pt, isTouch: boolean) => {
-    const threshold = isTouch ? 95 : 52;
-    for (let i = pieces.length - 1; i >= 0; i--) {
-      for (let j = 0; j < pieces[i].pts.length; j++) {
-        if (dist2(q, pieces[i].pts[j]) < threshold) return { pieceIdx: i, ptIdx: j };
+  /**
+   * Resolves a node at `pt` using `snapHit`: reuses existing node, splits segment cleanly for middle turnout,
+   * or creates a fresh spline node (supporting mainline branching and tie-back connections).
+   */
+  const commitSplineConnection = (
+    startPt: Pt,
+    startSnap: SplineSnapHit | null,
+    endPt: Pt,
+    endSnap: SplineSnapHit | null
+  ) => {
+    if (dist2(startPt, endPt) < 40) return;
+    pushUndo();
+
+    let workingNodes = [...nodes];
+    let workingSegs = [...segs];
+
+    const resolveEndpoint = (pt: Pt, snap: SplineSnapHit | null): string => {
+      if (snap?.kind === 'node' && snap.nodeId && workingNodes.some((n) => n.id === snap.nodeId)) {
+        return snap.nodeId;
       }
+
+      if (snap?.kind === 'seg' && snap.segId) {
+        const segIdx = workingSegs.findIndex((s) => s.id === snap.segId);
+        if (segIdx !== -1) {
+          const orig = workingSegs[segIdx];
+          const junctionNode: SplineNode = { id: genId('n'), pt: snap.pt };
+          workingNodes.push(junctionNode);
+          workingSegs.splice(
+            segIdx,
+            1,
+            { id: genId('s'), aId: orig.aId, bId: junctionNode.id, straight: orig.straight },
+            { id: genId('s'), aId: junctionNode.id, bId: orig.bId, straight: orig.straight }
+          );
+          return junctionNode.id;
+        }
+      }
+
+      const fresh: SplineNode = { id: genId('n'), pt: snap ? snap.pt : pt };
+      workingNodes.push(fresh);
+      return fresh.id;
+    };
+
+    const aId = resolveEndpoint(startPt, startSnap);
+    const bId = resolveEndpoint(endPt, endSnap);
+    if (aId === bId) return;
+
+    workingSegs.push({
+      id: genId('s'),
+      aId,
+      bId,
+      straight: false,
+    });
+
+    setNodes(workingNodes);
+    setSegs(workingSegs);
+    setStatusErr(null);
+
+    const branchedFromMid = startSnap?.kind === 'seg' || startSnap?.kind === 'main';
+    const tiedBack = endSnap?.kind === 'main' || endSnap?.kind === 'seg' || endSnap?.kind === 'node';
+    if (tiedBack && endSnap?.kind === 'main') {
+      setStatusMsg('Spur tied back into the main line (double-ended turnout connected).');
+    } else if (branchedFromMid) {
+      setStatusMsg('Turnout branch created — pull from the open end to extend, or use Straighten on loading track.');
+    } else {
+      setStatusMsg('Spline segment placed and released.');
     }
-    return null;
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -157,8 +283,8 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
     if (isTouch && !mobileDrawMode) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
 
-    let q = toSvgCoords(e.clientX, e.clientY);
-    setSnapError(null);
+    const q = toSvgCoords(e.clientX, e.clientY);
+    setStatusErr(null);
 
     if (tool === 'dock') {
       dragRef.current = { kind: 'dock', startPt: q, moved: 0 };
@@ -166,33 +292,67 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
       return;
     }
 
-    if (draft.length === 0) {
-      const hit = hitVertex(q, isTouch);
-      if (hit) {
-        dragRef.current = { kind: 'vertex', vertex: hit, lastPt: q, moved: 0 };
-        return;
+    if (tool === 'straighten') {
+      const hitSeg = nearestSegOnGraph(q, evalGraph.segments, isTouch ? 110 : 75);
+      if (hitSeg) {
+        pushUndo();
+        const nextStraight = !hitSeg.seg.seg.straight;
+        setSegs((prev) =>
+          prev.map((s) => (s.id === hitSeg.seg.seg.id ? { ...s, straight: nextStraight } : s))
+        );
+        setStatusMsg(
+          nextStraight
+            ? `Segment locked straight (${nf(Math.round(hitSeg.seg.len))} ft tangent). Adjacent curves smoothly adapted.`
+            : 'Segment unlocked to smooth curve spline.'
+        );
+      } else {
+        setStatusErr('Click directly on a red track segment to toggle Straighten.');
       }
+      return;
     }
 
-    const snap = snapTarget(q, mainDeg, pieces);
-    if (snap) q = snap.pt;
-
-    const nextDraft = [...draft, q];
-    if (tool === 'seg' && nextDraft.length === 2) {
-      if (dist2(nextDraft[0], nextDraft[1]) >= 40) {
-        setPieces((prev) => [...prev, { t: 'seg', pts: [nextDraft[0], nextDraft[1]] }]);
+    if (tool === 'move') {
+      const hit = nearestSplineSnap(q, mainDeg, nodes, evalGraph.segments, { touch: isTouch });
+      if (hit?.kind === 'node' && hit.nodeId) {
+        dragRef.current = {
+          kind: 'node',
+          nodeId: hit.nodeId,
+          startPt: q,
+          moved: 0,
+          snapshotSaved: false,
+        };
       }
-      setDraft([]);
-    } else if (tool === 'arc' && nextDraft.length === 3) {
-      setPieces((prev) => [...prev, { t: 'arc', pts: [nextDraft[0], nextDraft[1], nextDraft[2]] }]);
-      setDraft([]);
-    } else {
-      setDraft(nextDraft);
+      return;
     }
+
+    // Default Tool: TRAINZ SPLINE TRACK (supports both Click-Drag-Disconnect & Tap-Tap-Disconnect)
+    const snap = nearestSplineSnap(q, mainDeg, nodes, evalGraph.segments, {
+      skipNodeId: draftStart?.snap?.nodeId,
+      touch: isTouch,
+    });
+    const resolvedPt = snap ? snap.pt : q;
+
+    if (draftStart) {
+      // Completing 2nd tap in tap-tap mode -> create segment and cleanly disconnect
+      commitSplineConnection(draftStart.pt, draftStart.snap, resolvedPt, snap);
+      setDraftStart(null);
+      dragRef.current = { kind: null, moved: 0 };
+      return;
+    }
+
+    dragRef.current = {
+      kind: 'spline',
+      startPt: resolvedPt,
+      startSnap: snap,
+      moved: 0,
+    };
+    setHoverPt(resolvedPt);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const isTouch = e.pointerType === 'touch';
     const q = toSvgCoords(e.clientX, e.clientY);
+
     if (dragRef.current.kind === 'dock' && dragRef.current.startPt) {
       const a = dragRef.current.startPt;
       dragRef.current.moved += 10;
@@ -206,126 +366,155 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
       return;
     }
 
-    if (dragRef.current.kind === 'vertex' && dragRef.current.vertex && dragRef.current.lastPt) {
-      dragRef.current.moved += dist2(q, dragRef.current.lastPt);
-      dragRef.current.lastPt = q;
-      if (dragRef.current.moved < 20) return;
-      const { pieceIdx, ptIdx } = dragRef.current.vertex;
-      setPieces((prev) =>
-        prev.map((pc, idx) =>
-          idx === pieceIdx
-            ? { ...pc, pts: pc.pts.map((pt, pIdx) => (pIdx === ptIdx ? q : pt)) }
-            : pc
-        )
-      );
+    if (dragRef.current.kind === 'node' && dragRef.current.nodeId) {
+      const moveDist = dragRef.current.startPt ? dist2(dragRef.current.startPt, q) : 0;
+      dragRef.current.moved = Math.max(dragRef.current.moved, moveDist);
+      if (!dragRef.current.snapshotSaved && dragRef.current.moved > 18) {
+        pushUndo();
+        dragRef.current.snapshotSaved = true;
+      }
+      const movingId = dragRef.current.nodeId;
+      const snap = nearestSplineSnap(q, mainDeg, [], [], { touch: isTouch });
+      const nextPt = snap?.kind === 'main' ? snap.pt : q;
+
+      setNodes((prev) => prev.map((n) => (n.id === movingId ? { ...n, pt: nextPt } : n)));
       return;
     }
 
+    if (dragRef.current.kind === 'spline' && dragRef.current.startPt) {
+      dragRef.current.moved = Math.max(dragRef.current.moved, dist2(dragRef.current.startPt, q));
+    }
+
     setHoverPt(q);
+
+    if (tool === 'straighten') {
+      const hitSeg = nearestSegOnGraph(q, evalGraph.segments, isTouch ? 110 : 75);
+      setHoveredSegId(hitSeg ? hitSeg.seg.seg.id : null);
+      setHoveredNodeId(null);
+    } else if (tool === 'move') {
+      const hitNode = nearestSplineSnap(q, mainDeg, nodes, [], { touch: isTouch });
+      setHoveredNodeId(hitNode?.kind === 'node' && hitNode.nodeId ? hitNode.nodeId : null);
+      setHoveredSegId(null);
+    } else {
+      setHoveredSegId(null);
+      const hitNode = nearestSplineSnap(q, mainDeg, nodes, evalGraph.segments, { touch: isTouch });
+      setHoveredNodeId(hitNode?.kind === 'node' && hitNode.nodeId ? hitNode.nodeId : null);
+    }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const isTouch = e.pointerType === 'touch';
+
     if (dragRef.current.kind === 'dock' && dockDraft && dockDraft.w > 60 && dockDraft.h > 40) {
-      setDocks((prev) => [...prev, dockDraft]);
+      pushUndo();
+      setDocks([dockDraft]);
+      setStatusMsg('Loading dock placed. Pull a spline track alongside it and Straighten that segment.');
     }
-    if (dragRef.current.kind === 'vertex' && dragRef.current.vertex && dragRef.current.moved < 20) {
-      const { pieceIdx, ptIdx } = dragRef.current.vertex;
-      const pt = pieces[pieceIdx]?.pts[ptIdx];
-      if (pt) setDraft((prev) => [...prev, [...pt] as Pt]);
+
+    if (dragRef.current.kind === 'spline' && dragRef.current.startPt) {
+      const q = toSvgCoords(e.clientX, e.clientY);
+      const dragDist = dist2(dragRef.current.startPt, q);
+      if (dragDist >= 55) {
+        // Complete drag-and-release spline -> create track and immediately disconnect!
+        const endSnap = nearestSplineSnap(q, mainDeg, nodes, evalGraph.segments, {
+          skipNodeId: dragRef.current.startSnap?.nodeId,
+          touch: isTouch,
+        });
+        commitSplineConnection(
+          dragRef.current.startPt,
+          dragRef.current.startSnap || null,
+          endSnap ? endSnap.pt : q,
+          endSnap
+        );
+        setDraftStart(null);
+      } else {
+        // Short click -> enter 2-click preview mode (next click completes & disconnects)
+        setDraftStart({
+          pt: dragRef.current.startPt,
+          snap: dragRef.current.startSnap || null,
+        });
+      }
     }
+
     setDockDraft(null);
     dragRef.current = { kind: null, moved: 0 };
   };
 
-  const handleSnap = () => {
-    const res = snapTrackTogether({
-      pieces,
-      docks,
-      mainDeg,
-      turnoutNum,
-      minRadius,
-      pref: alignPref,
-      carKey,
-      wantCars: unsureCars ? 6 : wantCars,
-    });
-    if (res.error) {
-      setSnapError(res.error);
-      setSnapMessage(null);
-    } else {
-      setPieces(res.pieces);
-      setSnapMessage(res.message);
-      setSnapError(null);
+  const handleUndo = () => {
+    if (draftStart) {
+      setDraftStart(null);
+      return;
     }
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setNodes(prev.nodes);
+    setSegs(prev.segs);
+    setDocks(prev.docks);
+    setStatusMsg('Undid last change.');
+    setStatusErr(null);
+  };
+
+  const handleLoadPreset = (doubleEnded: boolean) => {
+    pushUndo();
+    setDraftStart(null);
+    setStatusErr(null);
+    const preset = buildParallelSpurPreset({
+      dock: docks[0],
+      mainDeg,
+      carKey,
+      wantCars: unsureCars ? 8 : wantCars,
+      doubleEnded,
+    });
+    setNodes(preset.nodes);
+    setSegs(preset.segs);
+    setDocks([preset.dock]);
+    const rotDeg = Math.round(((preset.dock.rot || 0) * 180) / Math.PI);
+    setDockRotDeg(Math.max(-180, Math.min(180, rotDeg)));
+    setStatusMsg(
+      doubleEnded
+        ? 'Loaded double-ended siding tied back into the main line at both ends.'
+        : 'Loaded tight parallel branch spur alongside the loading dock (no horseshoe loop).'
+    );
   };
 
   const handleFaceDock = () => {
-    if (!docks.length) return setSnapError('Draw or load a loading dock first.');
-    if (!analysis.longestSeg) return setSnapError('Draw a straight track segment first.');
-    const th = geomOf(analysis.longestSeg).startTh;
-    const lastIdx = docks.length - 1;
-    const dk = docks[lastIdx];
+    if (!docks.length) return setStatusErr('Place a loading dock first.');
+    const targetSeg = evalGraph.longestStraight || evalGraph.segments[0];
+    if (!targetSeg) return setStatusErr('Draw a track segment first.');
+    pushUndo();
+    const th = targetSeg.startTh;
+    const dk = docks[0];
     const newRot = dk.w >= dk.h ? th : th - Math.PI / 2;
     const deg = Math.round((nrm(newRot) * 180) / Math.PI);
     setDockRotDeg(Math.max(-180, Math.min(180, deg)));
-    setDocks((prev) => prev.map((d, i) => (i === lastIdx ? { ...d, rot: newRot } : d)));
-    setSnapError(null);
-    setSnapMessage('Dock rotated parallel to the spotting track.');
+    setDocks([{ ...dk, rot: newRot }]);
+    setStatusErr(null);
+    setStatusMsg('Dock rotated parallel to the spotting track.');
   };
 
-  const handleExtendStraight = () => {
-    if (!analysis.longestSeg) return setSnapError('Draw a straight track segment first.');
-    const targetCars = unsureCars ? 8 : wantCars;
-    const gm = geomOf(analysis.longestSeg);
-    const need = targetCars * analysis.car.len + 30;
-    setPieces((prev) =>
-      prev.map((p) =>
-        p === analysis.longestSeg
-          ? {
-              ...p,
-              pts: [gm.start, [gm.start[0] + Math.cos(gm.startTh) * need, gm.start[1] + Math.sin(gm.startTh) * need]],
-            }
-          : p
-      )
-    );
-    setSnapError(null);
-    setSnapMessage(`Spotting straight extended to hold ${targetCars} cars (${nf(Math.round(need))} ft).`);
-  };
-
-  const handleLoadQuickTemplate = (preset: 'single' | 'sample') => {
-    setDraft([]);
-    setSnapError(null);
-    if (preset === 'single') {
-      const dk: DockRect = { x: 1180, y: 1080, w: 1000, h: 300, rot: 0 };
-      const initPieces: TrackPiece[] = [
-        { t: 'arc', pts: [[820, 560], [980, 880], [1240, 1010]] },
-        { t: 'seg', pts: [[1260, 1500], [2160, 1520]] },
-      ];
-      const solved = snapTrackTogether({
-        pieces: initPieces,
-        docks: [dk],
-        mainDeg,
-        turnoutNum,
-        minRadius,
-        pref: alignPref,
-        carKey,
-        wantCars: unsureCars ? 8 : wantCars,
-      });
-      setDocks([dk]);
-      setPieces(solved.pieces);
-      setSnapMessage('Standard snapped industrial spur template loaded and matched to mainline angle.');
-    } else {
-      setDocks([{ x: 1180, y: 1080, w: 1000, h: 300, rot: 0 }]);
-      setPieces([
-        { t: 'arc', pts: [[820, 560], [980, 880], [1240, 1010]] },
-        { t: 'seg', pts: [[1260, 1500], [2160, 1520]] },
-      ]);
-      setSnapMessage('Loose sample alignment loaded. Press "Snap It Together" to solve the engineered curve.');
+  const handleFitStraightToCars = () => {
+    if (!evalGraph.longestStraight) {
+      return setStatusErr('Use the Straighten tool on a track segment beside your dock first.');
     }
+    const targetCars = unsureCars ? 8 : wantCars;
+    const need = targetCars * analysis.car.len + 36;
+    const seg = evalGraph.longestStraight.seg;
+    const aNode = nodes.find((n) => n.id === seg.aId);
+    const bNode = nodes.find((n) => n.id === seg.bId);
+    if (!aNode || !bNode) return;
+
+    pushUndo();
+    const th = bearingRad(aNode.pt, bNode.pt);
+    const newB: Pt = [aNode.pt[0] + Math.cos(th) * need, aNode.pt[1] + Math.sin(th) * need];
+    setNodes((prev) => prev.map((n) => (n.id === bNode.id ? { ...n, pt: newB } : n)));
+    setStatusErr(null);
+    setStatusMsg(`Extended straightened siding to hold ${targetCars} cars (${nf(Math.round(need))} ft).`);
   };
 
   const buildSyncState = (): PlannerSyncState => ({
     totalTrackFt: Math.max(200, Math.round(analysis.totalFt / 25) * 25),
-    turnoutsCount: Math.max(analysis.jns.length, pieces.length > 0 ? 1 : 0),
+    turnoutsCount: Math.max(analysis.junctions.length, segs.length > 0 ? 1 : 0),
     carKey,
     carsHeld: analysis.carsHeld,
     unsureCars,
@@ -335,8 +524,23 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
   const m = mainAxis(mainDeg);
   const mA: Pt = [m.cx - m.ux * 2100, m.cy - m.uy * 2100];
   const mB: Pt = [m.cx + m.ux * 2100, m.cy + m.uy * 2100];
-  const activeSnap = hoverPt ? snapTarget(hoverPt, mainDeg, pieces) : null;
-  const effectiveHover = activeSnap ? activeSnap.pt : hoverPt;
+
+  const activeStart = draftStart || (dragRef.current.kind === 'spline' && dragRef.current.startPt ? { pt: dragRef.current.startPt, snap: dragRef.current.startSnap || null } : null);
+  const hoverSnap =
+    tool === 'spline' && hoverPt
+      ? nearestSplineSnap(hoverPt, mainDeg, nodes, evalGraph.segments, {
+          skipNodeId: activeStart?.snap?.nodeId,
+        })
+      : null;
+  const effectiveHover = hoverSnap ? hoverSnap.pt : hoverPt;
+
+  const toolInstruction = (() => {
+    if (tool === 'straighten') return 'STRAIGHTEN: CLICK ANY TRACK SEGMENT TO LOCK STRAIGHT OR UNLOCK CURVE';
+    if (tool === 'move') return 'MOVE NODE: DRAG ANY SPLINE CIRCLE TO RESHAPE CURVES IN REAL TIME';
+    if (tool === 'dock') return 'DOCK TOOL: DRAG RECTANGLE TO PLACE LOADING DOCK';
+    if (activeStart) return 'DRAG OR CLICK END POINT (SNAP TO MAINLINE TO TIE BACK, ESC TO CANCEL)';
+    return 'SPLINE TRACK: CLICK & DRAG TO DRAW (RELEASES CLEANLY) • CLICK MIDDLE TO BRANCH TURNOUT • CLICK END TO EXTEND';
+  })();
 
   return (
     <div id="spur-alignment-planner">
@@ -375,14 +579,13 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
         )}
 
         <span className="eyebrow" style={{ marginBottom: '0.35rem' }}>
-          {cms.siteSelection?.stepsCopy?.step2Eyebrow || 'Step 2 • Drag & Click Spur Alignment Planner'}
+          {cms.siteSelection?.stepsCopy?.step2Eyebrow || 'Step 2 • Spline Spur Alignment Planner'}
         </span>
         <h2 style={{ fontSize: 'clamp(1.45rem, 2.8vw, 2rem)', margin: '0 0 0.5rem 0', color: '#0A0A09' }}>
-          {cms.siteSelection?.stepsCopy?.step2Title || 'Mark Your Dock & Construct Your Track Layout'}
+          {cms.siteSelection?.stepsCopy?.step2Title || 'Pull Spline Track & Straighten Loading Runs'}
         </h2>
-        <p style={{ fontSize: '0.96rem', color: '#475569', maxWidth: '720px', margin: 0 }}>
-          {cms.siteSelection?.stepsCopy?.step2Desc ||
-            'Adjust the existing mainline angle to match your site, drag out a loading dock, draw curves and straights, then click Snap It Together to compute a buildable rail spur and live construction budget.'}
+        <p style={{ fontSize: '0.96rem', color: '#475569', maxWidth: '760px', margin: 0 }}>
+          Click and drag smooth spline segments right off the mainline, click any track middle to branch a turnout, pull back onto the mainline to tie in a loop, and click <strong>Straighten</strong> on sections that need dead-straight dock spotting.
         </p>
       </div>
 
@@ -391,29 +594,29 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
         <div className="ss-howto-card">
           <span className="ss-howto-num">1</span>
           <div>
-            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Angle the Mainline</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Match the bearing degree from Step 1 or adjust manually.</span>
+            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Click &amp; Drag Splines</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Draw a track section &amp; release cleanly. Click an end circle to extend with smooth curvature.</span>
           </div>
         </div>
         <div className="ss-howto-card">
           <span className="ss-howto-num">2</span>
           <div>
-            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Drag Your Dock</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Size your warehouse or pad so track runs alongside it.</span>
+            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Branch &amp; Tie-Back</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Click the mainline or middle of a track to split a turnout; connect the far end back onto mainline.</span>
           </div>
         </div>
         <div className="ss-howto-card">
           <span className="ss-howto-num">3</span>
           <div>
-            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Click Curve &amp; Straight</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Tap points to draw, then press Snap It Together.</span>
+            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Straighten Segments</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Select Straighten and click any dockside segment to lock it dead straight while adjacent curves adapt.</span>
           </div>
         </div>
         <div className="ss-howto-card">
           <span className="ss-howto-num">4</span>
           <div>
-            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Sync Cost &amp; Cars</strong>
-            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Footage, car spots, and budget feed straight into Step 3.</span>
+            <strong style={{ fontSize: '0.88rem', color: '#0A0A09', display: 'block', marginBottom: '2px' }}>Reshape &amp; Estimate</strong>
+            <span style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, display: 'block' }}>Use Move Node to fine-tune curves live. Length, turnouts &amp; car spots sync straight to Step 3.</span>
           </div>
         </div>
       </div>
@@ -435,16 +638,16 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                 margin: 0,
               }}
             >
-              CONCEPTUAL SPUR ALIGNMENT WORKSPACE
+              SPLINE TRACK &amp; SIDING WORKSPACE
             </h3>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => handleLoadQuickTemplate('single')} className="ss-pl-tool-btn">
-              Load Snapped Spur
+            <button type="button" onClick={() => handleLoadPreset(false)} className="ss-pl-tool-btn">
+              Auto Parallel Spur
             </button>
-            <button type="button" onClick={() => handleLoadQuickTemplate('sample')} className="ss-pl-tool-btn">
-              Reset Example
+            <button type="button" onClick={() => handleLoadPreset(true)} className="ss-pl-tool-btn">
+              Tie-Back Siding Loop
             </button>
           </div>
         </div>
@@ -452,33 +655,56 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
         {/* Body Split */}
         <div className="ss-planner-body">
           {/* LEFT: Toolbar + Bright Drafting Canvas */}
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <div className="ss-planner-toolbar">
-              <button type="button" className={`ss-pl-tool-btn ${tool === 'dock' ? 'active' : ''}`} onClick={() => { setTool('dock'); setDraft([]); }}>
+              <button
+                type="button"
+                className={`ss-pl-tool-btn ${tool === 'spline' ? 'active' : ''}`}
+                onClick={() => {
+                  setTool('spline');
+                  setDraftStart(null);
+                }}
+              >
+                <GitBranch size={14} />
+                Spline Track
+              </button>
+              <button
+                type="button"
+                className={`ss-pl-tool-btn ${tool === 'straighten' ? 'active' : ''}`}
+                onClick={() => {
+                  setTool('straighten');
+                  setDraftStart(null);
+                }}
+              >
+                <Minus size={14} />
+                Straighten
+              </button>
+              <button
+                type="button"
+                className={`ss-pl-tool-btn ${tool === 'move' ? 'active' : ''}`}
+                onClick={() => {
+                  setTool('move');
+                  setDraftStart(null);
+                }}
+              >
+                <Move size={14} />
+                Move Node
+              </button>
+              <button
+                type="button"
+                className={`ss-pl-tool-btn ${tool === 'dock' ? 'active' : ''}`}
+                onClick={() => {
+                  setTool('dock');
+                  setDraftStart(null);
+                }}
+              >
+                <Square size={14} />
                 Dock
-              </button>
-              <button type="button" className={`ss-pl-tool-btn ${tool === 'arc' ? 'active' : ''}`} onClick={() => { setTool('arc'); setDraft([]); }}>
-                Curve (3-Click)
-              </button>
-              <button type="button" className={`ss-pl-tool-btn ${tool === 'seg' ? 'active' : ''}`} onClick={() => { setTool('seg'); setDraft([]); }}>
-                Straight (2-Click)
               </button>
 
               <span style={{ flex: 1 }} />
 
-              <button type="button" className="ss-pl-tool-btn snap" onClick={handleSnap}>
-                Snap It Together
-              </button>
-              <button
-                type="button"
-                className="ss-pl-tool-btn"
-                onClick={() => {
-                  if (draft.length) setDraft((prev) => prev.slice(0, -1));
-                  else if (pieces.length) setPieces((prev) => prev.slice(0, -1));
-                  else if (docks.length) setDocks((prev) => prev.slice(0, -1));
-                  setSnapMessage(null);
-                }}
-              >
+              <button type="button" className="ss-pl-tool-btn" onClick={handleUndo}>
                 <Undo2 size={14} />
                 Undo
               </button>
@@ -486,11 +712,13 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                 type="button"
                 className="ss-pl-tool-btn"
                 onClick={() => {
-                  setPieces([]);
+                  pushUndo();
+                  setNodes([]);
+                  setSegs([]);
                   setDocks([]);
-                  setDraft([]);
-                  setSnapMessage(null);
-                  setSnapError(null);
+                  setDraftStart(null);
+                  setStatusMsg('Canvas cleared. Click & drag from the main line to pull a new spline.');
+                  setStatusErr(null);
                 }}
               >
                 <RotateCcw size={14} />
@@ -503,24 +731,18 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
               style={{
                 backgroundColor: '#FFFFFF',
                 color: '#475569',
-                padding: '0.45rem 0.9rem',
+                padding: '0.48rem 0.9rem',
                 borderBottom: '1px solid #E2E8F0',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: '0.5rem',
-                fontSize: '0.73rem',
+                fontSize: '0.72rem',
                 fontFamily: 'var(--font-mono)',
               }}
             >
-              <span>
-                {tool === 'dock'
-                  ? 'DRAG RECTANGLE TO PLACE LOADING DOCK'
-                  : tool === 'arc'
-                  ? `CURVE: CLICK ${draft.length === 0 ? 'START' : draft.length === 1 ? 'BEND POINT' : 'END POINT'} (${draft.length}/3)`
-                  : `STRAIGHT: CLICK ${draft.length === 0 ? 'START' : 'END'} (${draft.length}/2)`}
-              </span>
+              <span>{toolInstruction}</span>
 
               <button
                 type="button"
@@ -529,7 +751,7 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
-                  padding: '3px 8px',
+                  padding: '4px 9px',
                   borderRadius: '5px',
                   border: mobileDrawMode ? '1px solid #AA2E1F' : '1px solid #CBD5E1',
                   backgroundColor: mobileDrawMode ? '#AA2E1F' : '#F8FAFC',
@@ -548,12 +770,17 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
             <div
               ref={canvasRef}
               className={`ss-planner-canvas-wrap ${!mobileDrawMode ? 'scroll-safe' : ''}`}
+              style={{ cursor: tool === 'move' ? 'grab' : tool === 'straighten' ? 'pointer' : 'crosshair' }}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
-              onPointerLeave={() => setHoverPt(null)}
+              onPointerLeave={() => {
+                setHoverPt(null);
+                setHoveredSegId(null);
+                setHoveredNodeId(null);
+              }}
             >
-              <svg viewBox={`0 0 ${PL_CONST.W} ${PL_CONST.H}`} role="img" aria-label="Bright interactive industrial spur alignment canvas">
+              <svg viewBox={`0 0 ${PL_CONST.W} ${PL_CONST.H}`} role="img" aria-label="Interactive Trainz-style spline rail alignment canvas">
                 {/* Clean Paper Background */}
                 <rect x={0} y={0} width={PL_CONST.W} height={PL_CONST.H} fill="#FFFFFF" />
 
@@ -591,7 +818,7 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                 </text>
 
                 {/* Docks */}
-                {(dockDraft ? [...docks, dockDraft] : docks).map((dk, idx) => {
+                {(dockDraft ? [dockDraft] : docks).map((dk, idx) => {
                   const cx = dk.x + dk.w / 2;
                   const cy = dk.y + dk.h / 2;
                   const deg = ((dk.rot || 0) * 180) / Math.PI;
@@ -622,70 +849,68 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                   );
                 })}
 
-                {/* Drawn Track Pieces */}
-                {analysis.pieceDetails.map(({ pc, gm }, idx) => {
-                  const d = 'M' + gm.poly.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L');
-                  const mid = gm.poly[Math.floor(gm.poly.length / 2)];
-                  const lab = `${nf(Math.round(gm.len))} FT${isFinite(gm.R) ? `  R${nf(Math.round(gm.R))}` : ''}`;
+                {/* Spline Track Segments */}
+                {evalGraph.segments.map((ev) => {
+                  const d = 'M' + ev.poly.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L');
+                  const isStraight = ev.seg.straight;
+                  const isHovered = hoveredSegId === ev.seg.id;
+                  const tightWarning = !isStraight && isFinite(ev.R) && ev.R < minRadius;
+                  const lab = isStraight
+                    ? `${nf(Math.round(ev.len))} FT • STRAIGHT`
+                    : `${nf(Math.round(ev.len))} FT${isFinite(ev.R) ? ` • R${nf(Math.round(ev.R))}` : ''}`;
+
                   return (
-                    <g key={`pc-${idx}`}>
-                      <path d={d} stroke="#FDF3F2" strokeWidth="14" fill="none" strokeLinecap="round" />
-                      <path d={d} stroke="#AA2E1F" strokeWidth="6" fill="none" strokeLinecap="round" />
-                      <rect
-                        x={mid[0] - 8}
-                        y={mid[1] - 48}
-                        width={lab.length * 15 + 22}
-                        height="36"
-                        rx="5"
-                        fill="#FFFFFF"
-                        stroke="#AA2E1F"
-                        strokeWidth="2"
+                    <g key={ev.seg.id}>
+                      {/* Halo */}
+                      <path
+                        d={d}
+                        stroke={isHovered ? '#D1FAE5' : isStraight ? '#ECFDF5' : '#FDF3F2'}
+                        strokeWidth={isHovered ? 24 : 15}
+                        fill="none"
+                        strokeLinecap="round"
                       />
-                      <text x={mid[0] + 3} y={mid[1] - 22} fill="#0A0A09" fontFamily="IBM Plex Mono, monospace" fontWeight="700" fontSize="24">
+                      {/* Primary Rail Spine */}
+                      <path
+                        d={d}
+                        stroke={isHovered ? '#059669' : tightWarning ? '#D97706' : '#AA2E1F'}
+                        strokeWidth={isHovered ? 8 : 6}
+                        fill="none"
+                        strokeLinecap="round"
+                      />
+                      {/* Length / Straight Callout Pill */}
+                      <rect
+                        x={ev.mid[0] - 10}
+                        y={ev.mid[1] - 48}
+                        width={lab.length * 14 + 26}
+                        height="36"
+                        rx="6"
+                        fill="#FFFFFF"
+                        stroke={isHovered || isStraight ? '#059669' : tightWarning ? '#D97706' : '#AA2E1F'}
+                        strokeWidth="2.2"
+                      />
+                      <text x={ev.mid[0] + 4} y={ev.mid[1] - 22} fill="#0A0A09" fontFamily="IBM Plex Mono, monospace" fontWeight="700" fontSize="22">
                         {lab}
                       </text>
-                      {pc.pts.map((q, pIdx) => (
-                        <circle
-                          key={`pt-${idx}-${pIdx}`}
-                          cx={q[0]}
-                          cy={q[1]}
-                          r={pc.t === 'arc' && pIdx === 1 ? 11 : 15}
-                          fill="#FFFFFF"
-                          stroke="#AA2E1F"
-                          strokeWidth="4.5"
-                        />
-                      ))}
                     </g>
                   );
                 })}
 
-                {/* Turnout Junction Callouts */}
-                {analysis.jns.map((j, idx) => (
-                  <g key={`jn-${idx}`}>
-                    <circle cx={j.pos[0]} cy={j.pos[1]} r="20" fill="#FFFFFF" stroke="#D97706" strokeWidth="5.5" />
-                    <circle cx={j.pos[0]} cy={j.pos[1]} r="8" fill="#D97706" />
-                    <text x={j.pos[0] + 28} y={j.pos[1] - 24} fill="#B45309" fontFamily="IBM Plex Mono, monospace" fontWeight="700" fontSize="28">
-                      TURNOUT No.{turnoutNum} {j.hand > 0 ? 'RH' : 'LH'}
-                    </text>
-                  </g>
-                ))}
-
-                {/* Spotted Railcars */}
-                {analysis.longestSeg &&
+                {/* Spotted Railcars on Longest Straight Loading Track */}
+                {evalGraph.longestStraight &&
                   (() => {
-                    const gm = geomOf(analysis.longestSeg);
+                    const gm = evalGraph.longestStraight;
                     const dx = Math.cos(gm.startTh);
                     const dy = Math.sin(gm.startTh);
-                    const nx = -dy * 6.5;
-                    const ny = dx * 6.5;
+                    const nx = -dy * 6.8;
+                    const ny = dx * 6.8;
                     const cars = [];
                     for (let i = 0; i < analysis.carsHeld; i++) {
                       const s0 = 16 + i * analysis.car.len;
                       const s1 = s0 + analysis.car.len - 5;
-                      const p1: Pt = [gm.start[0] + dx * s0 + nx, gm.start[1] + dy * s0 + ny];
-                      const p2: Pt = [gm.start[0] + dx * s1 + nx, gm.start[1] + dy * s1 + ny];
-                      const p3: Pt = [gm.start[0] + dx * s1 - nx, gm.start[1] + dy * s1 - ny];
-                      const p4: Pt = [gm.start[0] + dx * s0 - nx, gm.start[1] + dy * s0 - ny];
+                      const p1: Pt = [gm.a[0] + dx * s0 + nx, gm.a[1] + dy * s0 + ny];
+                      const p2: Pt = [gm.a[0] + dx * s1 + nx, gm.a[1] + dy * s1 + ny];
+                      const p3: Pt = [gm.a[0] + dx * s1 - nx, gm.a[1] + dy * s1 - ny];
+                      const p4: Pt = [gm.a[0] + dx * s0 - nx, gm.a[1] + dy * s0 - ny];
                       cars.push(
                         <polygon
                           key={`car-${i}`}
@@ -699,42 +924,95 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                     return cars;
                   })()}
 
-                {/* Draft / Snap Ghost */}
+                {/* Spline Nodes (Trainz Circles) */}
+                {nodes.map((node) => {
+                  const isHov = hoveredNodeId === node.id;
+                  const onMain = isPointOnMainline(node.pt, mainDeg, 24);
+                  return (
+                    <circle
+                      key={node.id}
+                      cx={node.pt[0]}
+                      cy={node.pt[1]}
+                      r={isHov ? 20 : 15}
+                      fill="#FFFFFF"
+                      stroke={onMain ? '#D97706' : isHov ? '#059669' : '#AA2E1F'}
+                      strokeWidth={isHov ? 6 : 4.5}
+                    />
+                  );
+                })}
+
+                {/* Turnout Junction Callouts */}
+                {evalGraph.junctions.map((j, idx) => (
+                  <g key={`jn-${j.nodeId}-${idx}`} pointerEvents="none">
+                    <circle cx={j.pos[0]} cy={j.pos[1]} r="21" fill="#FFFFFF" stroke="#D97706" strokeWidth="5.5" />
+                    <circle cx={j.pos[0]} cy={j.pos[1]} r="8" fill="#D97706" />
+                    <text x={j.pos[0] + 28} y={j.pos[1] - 24} fill="#B45309" fontFamily="IBM Plex Mono, monospace" fontWeight="700" fontSize="26">
+                      {j.on === 'main' ? `TURNOUT No.${turnoutNum} ${j.hand > 0 ? 'RH' : 'LH'}` : `BRANCH TURNOUT`}
+                    </text>
+                  </g>
+                ))}
+
+                {/* Live Spline Draft & Snap Indicators */}
                 {effectiveHover && (
                   <g pointerEvents="none">
-                    {activeSnap && (
+                    {hoverSnap && (
                       <>
-                        <circle cx={activeSnap.pt[0]} cy={activeSnap.pt[1]} r="28" fill="none" stroke="#059669" strokeWidth="5" />
-                        <circle cx={activeSnap.pt[0]} cy={activeSnap.pt[1]} r="10" fill="#059669" />
+                        <circle cx={hoverSnap.pt[0]} cy={hoverSnap.pt[1]} r="28" fill="none" stroke="#059669" strokeWidth="5" />
+                        <circle cx={hoverSnap.pt[0]} cy={hoverSnap.pt[1]} r="10" fill="#059669" />
+                        <text x={hoverSnap.pt[0] + 34} y={hoverSnap.pt[1] + 8} fill="#059669" fontFamily="IBM Plex Mono, monospace" fontWeight="700" fontSize="24">
+                          {hoverSnap.kind === 'main'
+                            ? activeStart
+                              ? 'TIE BACK TO MAIN LINE'
+                              : 'BRANCH FROM MAIN LINE'
+                            : hoverSnap.kind === 'seg'
+                            ? activeStart
+                              ? 'TIE INTO TRACK'
+                              : 'SPLIT TURNOUT HERE'
+                            : activeStart
+                            ? 'CONNECT TO NODE'
+                            : 'EXTEND FROM NODE'}
+                        </text>
                       </>
                     )}
-                    {tool === 'seg' && draft.length === 1 && (
-                      <line
-                        x1={draft[0][0]}
-                        y1={draft[0][1]}
-                        x2={effectiveHover[0]}
-                        y2={effectiveHover[1]}
-                        stroke="#D97706"
-                        strokeWidth="5"
-                        strokeDasharray="16 12"
-                      />
+
+                    {activeStart && dist2(activeStart.pt, effectiveHover) > 25 && (
+                      <>
+                        {(() => {
+                          const previewNodes: SplineNode[] = [...nodes];
+                          if (!activeStart.snap || activeStart.snap.kind === 'main') {
+                            previewNodes.push({ id: '__pA', pt: activeStart.pt });
+                          }
+                          const aId = activeStart.snap?.kind === 'node' && activeStart.snap.nodeId ? activeStart.snap.nodeId : '__pA';
+                          const pSegId = '__pSeg';
+                          let previewSegs: SplineSeg[] = [...segs];
+
+                          if (activeStart.snap?.kind === 'seg' && activeStart.snap.segId) {
+                            previewNodes.push({ id: '__pA', pt: activeStart.pt });
+                          }
+                          if (!hoverSnap || hoverSnap.kind !== 'node' || !hoverSnap.nodeId) {
+                            previewNodes.push({ id: '__pB', pt: effectiveHover });
+                          }
+                          const bId = hoverSnap?.kind === 'node' && hoverSnap.nodeId ? hoverSnap.nodeId : '__pB';
+                          previewSegs.push({ id: pSegId, aId, bId, straight: false });
+
+                          const previewEval = evaluateSplineGraph(previewNodes, previewSegs, mainDeg, turnoutNum);
+                          const ev = previewEval.segments.find((s) => s.seg.id === pSegId);
+                          if (!ev) return null;
+                          const pd = 'M' + ev.poly.map((v) => `${v[0].toFixed(1)} ${v[1].toFixed(1)}`).join('L');
+                          return (
+                            <path
+                              d={pd}
+                              fill="none"
+                              stroke="#D97706"
+                              strokeWidth="5.5"
+                              strokeDasharray="16 10"
+                              strokeLinecap="round"
+                            />
+                          );
+                        })()}
+                        <circle cx={activeStart.pt[0]} cy={activeStart.pt[1]} r="15" fill="#D97706" stroke="#FFFFFF" strokeWidth="4" />
+                      </>
                     )}
-                    {tool === 'arc' && draft.length >= 1 && (
-                      <path
-                        d={
-                          draft.length === 1
-                            ? `M${draft[0][0]} ${draft[0][1]} L${effectiveHover[0]} ${effectiveHover[1]}`
-                            : 'M' + geomOf({ t: 'arc', pts: [draft[0], draft[1], effectiveHover] }).poly.map((v) => `${v[0]} ${v[1]}`).join('L')
-                        }
-                        fill="none"
-                        stroke="#D97706"
-                        strokeWidth="5"
-                        strokeDasharray="16 12"
-                      />
-                    )}
-                    {draft.map((v, i) => (
-                      <circle key={`dr-${i}`} cx={v[0]} cy={v[1]} r="13" fill="#D97706" stroke="#FFFFFF" strokeWidth="3.5" />
-                    ))}
                   </g>
                 )}
 
@@ -852,8 +1130,8 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                 >
                   {unsureCars ? "✓ I'm not sure" : "I'm not sure"}
                 </button>
-                <button type="button" onClick={handleExtendStraight} className="btn btn-outline btn-sm" style={{ flex: 1, fontSize: '0.76rem' }}>
-                  Fit Straight
+                <button type="button" onClick={handleFitStraightToCars} className="btn btn-outline btn-sm" style={{ flex: 1, fontSize: '0.76rem' }}>
+                  Size Straight
                 </button>
               </div>
             </div>
@@ -875,8 +1153,7 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                   const deg = Number(e.target.value);
                   setDockRotDeg(deg);
                   if (docks.length) {
-                    const lastIdx = docks.length - 1;
-                    setDocks((prev) => prev.map((d, i) => (i === lastIdx ? { ...d, rot: (deg * Math.PI) / 180 } : d)));
+                    setDocks((prev) => prev.map((d, i) => (i === 0 ? { ...d, rot: (deg * Math.PI) / 180 } : d)));
                   }
                 }}
                 style={{ width: '100%', accentColor: 'var(--color-red)', marginBottom: '0.35rem' }}
@@ -920,16 +1197,9 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                   </div>
                   <div>
                     <label style={{ fontSize: '0.72rem', fontWeight: 700, display: 'block', marginBottom: '2px' }}>
-                      Minimum Curve Radius ({nf(minRadius)} ft)
+                      Minimum Curve Warning ({nf(minRadius)} ft)
                     </label>
                     <input type="range" min={250} max={1200} step={25} value={minRadius} onChange={(e) => setMinRadius(Number(e.target.value))} style={{ width: '100%', accentColor: 'var(--color-red)' }} />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 700, display: 'block', marginBottom: '2px' }}>Alignment Preference</label>
-                    <select className="form-control" style={{ padding: '0.4rem', fontSize: '0.82rem' }} value={alignPref} onChange={(e) => setAlignPref(e.target.value as 'short' | 'straight')}>
-                      <option value="short">Shortest track length</option>
-                      <option value="straight">Straighter lead alignment</option>
-                    </select>
                   </div>
                 </div>
               )}
@@ -940,7 +1210,7 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
               <div className="ss-pl-readout-row">
                 <span style={{ color: '#64748B', fontWeight: 600 }}>Est. Budget Range</span>
                 <strong style={{ color: 'var(--color-red)', fontFamily: 'var(--font-mono)', fontSize: '1.05rem' }}>
-                  {pieces.length ? `${usdK(analysis.lo)} – ${usdK(analysis.hi)}` : '—'}
+                  {segs.length ? `${usdK(analysis.lo)} – ${usdK(analysis.hi)}` : '—'}
                 </strong>
               </div>
               <div className="ss-pl-readout-row">
@@ -949,12 +1219,12 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
               </div>
               <div className="ss-pl-readout-row">
                 <span style={{ color: '#64748B' }}>Tightest Curve</span>
-                <strong style={{ fontFamily: 'var(--font-mono)', color: '#0A0A09' }}>
-                  {isFinite(analysis.tightest) ? `R${nf(Math.round(analysis.tightest))} ft` : 'None'}
+                <strong style={{ fontFamily: 'var(--font-mono)', color: isFinite(analysis.tightestR) && analysis.tightestR < minRadius ? '#D97706' : '#0A0A09' }}>
+                  {isFinite(analysis.tightestR) ? `R${nf(Math.round(analysis.tightestR))} ft` : 'Straight / None'}
                 </strong>
               </div>
               <div className="ss-pl-readout-row">
-                <span style={{ color: '#64748B' }}>Cars Held on Spur</span>
+                <span style={{ color: '#64748B' }}>Cars Held (Straight)</span>
                 <strong
                   style={{
                     fontFamily: 'var(--font-mono)',
@@ -965,28 +1235,32 @@ export const SpurAlignmentPlanner: React.FC<SpurAlignmentPlannerProps> = ({
                 </strong>
               </div>
               <div className="ss-pl-readout-row">
-                <span style={{ color: '#64748B' }}>Mainline Connection</span>
+                <span style={{ color: '#64748B' }}>Mainline Turnouts</span>
                 <strong
                   style={{
                     fontFamily: 'var(--font-mono)',
-                    color: analysis.jns.some((j) => j.on === 'main') ? '#059669' : '#D97706',
+                    color: analysis.hasMainConn ? '#059669' : '#D97706',
                   }}
                 >
-                  {analysis.jns.some((j) => j.on === 'main') ? `Yes (${analysis.jns.length} turnout)` : 'Use Snap It Together'}
+                  {analysis.hasMainConn
+                    ? analysis.isTieBack
+                      ? `Tie-Back (${analysis.junctions.length} turnouts)`
+                      : `Connected (${analysis.junctions.length} turnout${analysis.junctions.length > 1 ? 's' : ''})`
+                    : 'Snap branch to Mainline'}
                 </strong>
               </div>
             </div>
 
-            {snapMessage && (
+            {statusMsg && (
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', padding: '0.65rem 0.8rem', borderRadius: '6px', backgroundColor: 'var(--color-emerald-subtle)', border: '1px solid var(--color-emerald-border)', fontSize: '0.78rem', color: '#065F46' }}>
                 <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>{snapMessage}</span>
+                <span>{statusMsg}</span>
               </div>
             )}
-            {snapError && (
+            {statusErr && (
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', padding: '0.65rem 0.8rem', borderRadius: '6px', backgroundColor: 'var(--color-red-light)', border: '1px solid var(--color-red-border)', fontSize: '0.78rem', color: 'var(--color-red)' }}>
                 <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>{snapError}</span>
+                <span>{statusErr}</span>
               </div>
             )}
 

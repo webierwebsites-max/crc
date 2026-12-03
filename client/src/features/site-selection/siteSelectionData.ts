@@ -773,10 +773,10 @@ export const DEFAULT_SITE_SELECTION_CMS = {
   stepsCopy: {
     step1Eyebrow: 'Step 1 • Aerial Facility & Track Identification',
     step1Title: 'Identify Your Facility & Measure Track Proximity',
-    step2Eyebrow: 'Step 2 • Drag & Click Spur Alignment Planner',
-    step2Title: 'Mark Your Dock & Construct Your Track Layout',
+    step2Eyebrow: 'Step 2 • Spline Spur Alignment Planner',
+    step2Title: 'Pull Spline Track & Straighten Loading Runs',
     step2Desc:
-      'Adjust the existing mainline angle to match your site, drag out a loading dock, draw curves and straights, then click Snap It Together to compute a buildable rail spur and live construction budget.',
+      'Click and drag smooth spline segments right off the mainline, click any track middle to branch a turnout, pull back onto the mainline to tie in a loop, and click Straighten on sections that need dead-straight dock spotting.',
     step3Eyebrow: 'Step 3 • Track Infrastructure Budget Range',
     step3Title: 'Get a Track Construction Range Before You Commit',
     step3Desc:
