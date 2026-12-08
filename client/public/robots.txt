@@ -85,5 +85,4 @@ Allow: /
 # -----------------------------------------------------------------------------
 # XML Sitemap Declaration
 # -----------------------------------------------------------------------------
-Sitemap: https://coastroadcapital.com/sitemap.xml
-Sitemap: https://coastroadcapital.com/sitemap-equipment.xml
+Sitemap: https://crcrailsolutions.com/sitemap.xml

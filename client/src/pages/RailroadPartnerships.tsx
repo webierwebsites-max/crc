@@ -14,6 +14,7 @@ import {
 } from '@tabler/icons-react';
 import { submitInquiry } from '../services/api';
 import { useCms } from '../context/CmsContext';
+import { optimizeImageUrl } from '../utils/imageUtils';
 
 const PARTNERSHIP_AREA_OPTIONS = [
   { id: 'Business Development & Shipper Acquisition', label: 'Shipper Acquisition', category: 'Carload Growth' },
@@ -140,7 +141,7 @@ export const RailroadPartnerships: React.FC = () => {
       >
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
           <img
-            src={cms.railroadPartnerships?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
+            src={optimizeImageUrl(cms.railroadPartnerships?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg', 1600)}
             alt=""
             aria-hidden="true"
             fetchPriority="high"

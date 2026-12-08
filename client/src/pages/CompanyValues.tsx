@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -25,17 +25,6 @@ import { useCms } from '../context/CmsContext';
 
 export const CompanyValues: React.FC = () => {
   const { cms } = useCms();
-  // Update document title and canonical tag for SEO
-  useEffect(() => {
-    document.title = 'Company Values & Operating Principles | Coast Road Capital';
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute(
-        'content',
-        'Explore Coast Road Capital\'s company values: mechanical rigor, transparent commercial leasing, shipper partnership, environmental stewardship, and fleet safety.'
-      );
-    }
-  }, []);
 
   const values = [
     {

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
 import { PageLoadingFallback } from './components/common/LoadingFallback';
 import { CmsProvider } from './context/CmsContext';
+import { optimizeImageUrl } from './utils/imageUtils';
 
 // Primary homepage direct import for instant First Contentful Paint without route suspension
 import { Home } from './pages/Home';
@@ -23,20 +24,11 @@ const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })));
 
 export const App: React.FC = () => {
-  // Idle prefetching for critical equipment & fleet images so all tab/page transitions are instant
+  // Idle prefetching only for optimized primary fleet previews without crowding initial LCP
   useEffect(() => {
     const criticalImages = [
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922699/coastroadcapital/crc_hero_dsc_0004.webp',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922688/coastroadcapital/crc_equipment_category-covered-hoppers.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922683/coastroadcapital/crc_equipment_category-boxcars.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922692/coastroadcapital/crc_equipment_category-open-top-hoppers.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922694/coastroadcapital/crc_equipment_category-tank-cars.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922690/coastroadcapital/crc_equipment_category-gondolas.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922687/coastroadcapital/crc_equipment_category-centerbeam.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922685/coastroadcapital/crc_equipment_category-bulkhead.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg',
-      'https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg',
+      optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922688/coastroadcapital/crc_equipment_category-covered-hoppers.jpg', 700),
+      optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922683/coastroadcapital/crc_equipment_category-boxcars.jpg', 700),
     ];
 
     const prefetch = () => {
@@ -49,7 +41,7 @@ export const App: React.FC = () => {
     if ('requestIdleCallback' in window) {
       (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(prefetch);
     } else {
-      setTimeout(prefetch, 1000);
+      setTimeout(prefetch, 2000);
     }
 
     // Background pre-warm ping to keep Vercel serverless function & MongoDB connection active

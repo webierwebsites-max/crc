@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { CmsContentData } from '../services/adminApi';
 import { fetchCmsContentApi } from '../services/adminApi';
-import { DEFAULT_SITE_SELECTION_CMS } from '../features/site-selection/siteSelectionData';
+
+const CMS_CACHE_KEY = 'crc_cms_swr_v1';
 
 const DEFAULT_FALLBACK_CONTENT: CmsContentData = {
   companyInfo: {
@@ -493,7 +494,6 @@ const DEFAULT_FALLBACK_CONTENT: CmsContentData = {
       capacities: '13,000 – 30,000 Gal • Coiled / Insulated / Non-Coiled',
     },
   ],
-  siteSelection: DEFAULT_SITE_SELECTION_CMS,
   faqs: [
     {
       id: 'faq-1',
@@ -620,16 +620,37 @@ const CmsContext = createContext<CmsContextValue>({
   refreshCms: async () => {},
 });
 
+function readCachedCms(): CmsContentData {
+  try {
+    const raw = localStorage.getItem(CMS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          ...DEFAULT_FALLBACK_CONTENT,
+          ...parsed,
+          companyInfo: { ...DEFAULT_FALLBACK_CONTENT.companyInfo, ...(parsed.companyInfo || {}) },
+          hero: { ...DEFAULT_FALLBACK_CONTENT.hero, ...(parsed.hero || {}) },
+          announcement: { ...DEFAULT_FALLBACK_CONTENT.announcement, ...(parsed.announcement || {}) },
+        };
+      }
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+  return DEFAULT_FALLBACK_CONTENT;
+}
+
 export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [cms, setCms] = useState<CmsContentData>(DEFAULT_FALLBACK_CONTENT);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [cms, setCms] = useState<CmsContentData>(readCachedCms);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const loadContent = useCallback(async () => {
     try {
       const data = await fetchCmsContentApi();
       if (data) {
         // Deep merge with fallback so missing keys don't break components
-        setCms({
+        const nextCms: CmsContentData = {
           ...DEFAULT_FALLBACK_CONTENT,
           ...data,
           companyInfo: { ...DEFAULT_FALLBACK_CONTENT.companyInfo, ...(data.companyInfo || {}) },
@@ -694,39 +715,23 @@ export const CmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 ? data.costEstimator.regionFactors
                 : DEFAULT_FALLBACK_CONTENT.costEstimator?.regionFactors || [],
           },
-          siteSelection: {
-            ...DEFAULT_SITE_SELECTION_CMS,
-            ...(data.siteSelection || {}),
-            hero: { ...DEFAULT_SITE_SELECTION_CMS.hero, ...(data.siteSelection?.hero || {}) },
-            stepsCopy: { ...DEFAULT_SITE_SELECTION_CMS.stepsCopy, ...(data.siteSelection?.stepsCopy || {}) },
-            trackCostConstants: {
-              ...DEFAULT_SITE_SELECTION_CMS.trackCostConstants,
-              ...(data.siteSelection?.trackCostConstants || {}),
-            },
-            quickCorridors:
-              data.siteSelection?.quickCorridors && data.siteSelection.quickCorridors.length > 0
-                ? data.siteSelection.quickCorridors
-                : DEFAULT_SITE_SELECTION_CMS.quickCorridors,
-            sampleProperties:
-              data.siteSelection?.sampleProperties && data.siteSelection.sampleProperties.length > 0
-                ? data.siteSelection.sampleProperties
-                : DEFAULT_SITE_SELECTION_CMS.sampleProperties,
-            projectRequest: { ...DEFAULT_SITE_SELECTION_CMS.projectRequest, ...(data.siteSelection?.projectRequest || {}) },
-            faqs:
-              data.siteSelection?.faqs && data.siteSelection.faqs.length > 0
-                ? data.siteSelection.faqs
-                : DEFAULT_SITE_SELECTION_CMS.faqs,
-          },
+          siteSelection: data.siteSelection,
           equipmentOverrides:
             data.equipmentOverrides && data.equipmentOverrides.length > 0
               ? data.equipmentOverrides
               : DEFAULT_FALLBACK_CONTENT.equipmentOverrides,
           faqs: data.faqs && data.faqs.length > 0 ? data.faqs : DEFAULT_FALLBACK_CONTENT.faqs,
           media: data.media && data.media.length > 0 ? data.media : DEFAULT_FALLBACK_CONTENT.media,
-        });
+        };
+        setCms(nextCms);
+        try {
+          localStorage.setItem(CMS_CACHE_KEY, JSON.stringify(nextCms));
+        } catch {
+          // Ignore quota errors
+        }
       }
     } catch {
-      // Graceful fallback to static defaults
+      // Graceful fallback to static/cached defaults
     } finally {
       setIsLoading(false);
     }

@@ -1,0 +1,19 @@
+# Coast Road Capital (crcrailsolutions.com)
+
+> United States & North American freight railcar leasing, private fleet sourcing, industrial rail site selection, and Class I & shortline railroad partnerships, headquartered in Tampa, Florida.
+
+## Core Services
+- **Freight Railcar Leasing & Fleet Sourcing** (`https://crcrailsolutions.com/railcar-leasing`): Full-service and net leases across 7 AAR-certified equipment classes (Boxcars, Covered Hoppers, Open-Top Hoppers, Mill Gondolas, Centerbeam Flatcars, Bulkhead Flatcars, and General-Service Tank Cars) operating across US, Canadian, and Mexican corridors.
+- **Railcar Lease Cost Estimator** (`https://crcrailsolutions.com/cost-estimator`): Interactive fleet monthly budget calculator comparing full-service vs. net lease ranges, lease duration factors, volume tiers, and truckload conversion.
+- **Site Selection & Spline Track Planner** (`https://crcrailsolutions.com/site-selection`): Interactive US aerial satellite & topographic property review, OpenStreetMap rail corridor detection, spline spur layout planner with track straightening and mainline tie-back loops, rail construction budget calculator, and sample US industrial parcels.
+- **3D Railcar Viewer** (`https://crcrailsolutions.com/railcar-viewer`): Interactive 3D rolling stock inspection and commodity loading simulation.
+- **Railroad Partnerships** (`https://crcrailsolutions.com/railroad-partnerships`): Commercial development, industrial site activation, shipper onboarding, and carload growth for US Class I carriers (CSX, Norfolk Southern, Union Pacific, BNSF, CN, CPKC) and regional shortlines.
+
+## Headquarters & Contact
+- Domain: https://crcrailsolutions.com
+- Office: 3730 Midtown Drive, #1228, Tampa, FL 33607, United States
+- Service Area: United States & North America
+- Phone: +1-919-670-7979
+- Email: contact@coastroadcapital.com
+- Quote Requests: https://crcrailsolutions.com/quote
+- FAQ Knowledge Base: https://crcrailsolutions.com/faq

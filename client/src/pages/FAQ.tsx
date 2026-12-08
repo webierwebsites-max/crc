@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   HelpCircle,
@@ -137,18 +137,6 @@ export const FAQ: React.FC = () => {
     'full-service-vs-net': true,
     'lease-durations': true,
   });
-
-  // Dynamic SEO & Title
-  useEffect(() => {
-    document.title = 'Frequently Asked Questions (FAQ) | Railcar Leasing & Sourcing | Coast Road Capital';
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute(
-        'content',
-        'Find answers to common questions about freight railcar leasing: full-service vs net leases, interchange routing, AAR inspections, delivery lead times, and fleet sizing.'
-      );
-    }
-  }, []);
 
   const toggleItem = (id: string) => {
     setOpenItems((prev) => ({

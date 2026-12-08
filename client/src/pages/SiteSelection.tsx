@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import '../features/site-selection/SiteSelection.css';
 import { useCms } from '../context/CmsContext';
+import { optimizeImageUrl } from '../utils/imageUtils';
 import { AerialSiteReview, type AerialSiteHandoff } from '../features/site-selection/AerialSiteReview';
 import { SpurAlignmentPlanner, type PlannerSyncState } from '../features/site-selection/SpurAlignmentPlanner';
 import { TrackCostCalculator } from '../features/site-selection/TrackCostCalculator';
@@ -350,12 +351,16 @@ export const SiteSelection: React.FC = () => {
                 }}
               >
                 <img
-                  src={
+                  src={optimizeImageUrl(
                     ssCms?.projectRequest?.imageUrl ||
-                    'https://res.cloudinary.com/xnncprxi/image/upload/v1794922709/coastroadcapital/crc_services_track-construction-1.webp'
-                  }
+                    'https://res.cloudinary.com/xnncprxi/image/upload/v1794922709/coastroadcapital/crc_services_track-construction-1.webp',
+                    800
+                  )}
                   alt="Panel track construction and industrial rail siding installation"
+                  width={580}
+                  height={220}
                   loading="lazy"
+                  decoding="async"
                   style={{
                     width: '100%',
                     height: '220px',
@@ -576,6 +581,25 @@ export const SiteSelection: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Structured Data (FAQPage JSON-LD) for Siding & Site Selection Search Indexing */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: engineeringFaqs.map((faq) => ({
+              '@type': 'Question',
+              name: faq.q,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: faq.a,
+              },
+            })),
+          }),
+        }}
+      />
     </div>
   );
 };

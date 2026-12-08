@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { EQUIPMENT_CATEGORIES } from '../data/equipmentData';
 import { useCms } from '../context/CmsContext';
+import { optimizeImageUrl } from '../utils/imageUtils';
 
 // Technical highlights for quick visual identification
 const CATEGORY_KEY_METRICS: Record<string, { label: string; value: string }[]> = {
@@ -172,25 +173,22 @@ export const RailcarLeasing: React.FC = () => {
       {/* Header Banner */}
       <section className="catalog-hero-section" style={{ position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-          <picture>
-            <source srcSet="https://res.cloudinary.com/xnncprxi/image/upload/v1794922699/coastroadcapital/crc_hero_dsc_0004.webp" type="image/webp" />
-            <img
-              src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg"
-              alt=""
-              aria-hidden="true"
-              fetchPriority="high"
-              decoding="async"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                objectPosition: 'center 38%',
-                opacity: 0.28,
-              }}
-            />
-          </picture>
+          <img
+            src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg', 1600)}
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            decoding="async"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center 38%',
+              opacity: 0.28,
+            }}
+          />
         </div>
         <div
           style={{
@@ -310,7 +308,7 @@ export const RailcarLeasing: React.FC = () => {
                   <div className="catalog-media-strip">
                     <div className="catalog-image-box">
                       <img
-                        src={cat.image}
+                        src={optimizeImageUrl(cat.image, 760)}
                         alt={cat.imageAlt}
                         width={420}
                         height={260}

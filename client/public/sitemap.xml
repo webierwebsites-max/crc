@@ -5,104 +5,96 @@
         http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
   <!-- Homepage -->
   <url>
-    <loc>https://coastroadcapital.com/</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
 
   <!-- Railcar Leasing & Equipment Catalog -->
   <url>
-    <loc>https://coastroadcapital.com/railcar-leasing</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/railcar-leasing</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
   <!-- Interactive Cost Estimator -->
   <url>
-    <loc>https://coastroadcapital.com/cost-estimator</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/cost-estimator</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+
+  <!-- Site Selection Tool, Aerial Rail Explorer & Spline Track Planner -->
+  <url>
+    <loc>https://crcrailsolutions.com/site-selection</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
 
   <!-- 3D Railcar Viewer & Loading Simulation -->
   <url>
-    <loc>https://coastroadcapital.com/railcar-viewer</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/railcar-viewer</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.90</priority>
-  </url>
-
-  <!-- Site Selection & Google Earth Rail Spur Explorer -->
-  <url>
-    <loc>https://coastroadcapital.com/site-selection</loc>
-    <lastmod>2026-11-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.90</priority>
-  </url>
-
-  <!-- Track Layout Planning Studio -->
-  <url>
-    <loc>https://coastroadcapital.com/track-layout</loc>
-    <lastmod>2026-11-18</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.85</priority>
   </url>
 
   <!-- Railroad Partnerships (Carrier & Shortline Commercial Program) -->
   <url>
-    <loc>https://coastroadcapital.com/railroad-partnerships</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/railroad-partnerships</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.90</priority>
   </url>
 
   <!-- About Coast Road Capital & Leadership -->
   <url>
-    <loc>https://coastroadcapital.com/about</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/about</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
 
   <!-- Company Values & Operational Standards -->
   <url>
-    <loc>https://coastroadcapital.com/company-values</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/company-values</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.80</priority>
   </url>
 
   <!-- Rail Logistics FAQ -->
   <url>
-    <loc>https://coastroadcapital.com/faq</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/faq</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
 
   <!-- Request a Commercial Quote -->
   <url>
-    <loc>https://coastroadcapital.com/quote</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/quote</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
 
   <!-- Contact & Siding Assessment -->
   <url>
-    <loc>https://coastroadcapital.com/contact</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/contact</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.80</priority>
   </url>
 
   <!-- Book a Consultation -->
   <url>
-    <loc>https://coastroadcapital.com/book-a-call</loc>
-    <lastmod>2026-11-18</lastmod>
+    <loc>https://crcrailsolutions.com/book-a-call</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>

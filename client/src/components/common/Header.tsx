@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { Menu, X, PhoneCall, Phone, Mail, ChevronRight, ChevronDown, FileText, Shield } from 'lucide-react';
 import { useCms } from '../../context/CmsContext';
+import { optimizeImageUrl } from '../../utils/imageUtils';
 
 export const Header: React.FC = () => {
   const { cms } = useCms();
@@ -157,7 +158,7 @@ export const Header: React.FC = () => {
             aria-label="Coast Road Capital Homepage"
           >
             <img
-              src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png"
+              src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png', 520)}
               alt="Coast Road Capital"
               width={260}
               height={64}
@@ -359,7 +360,7 @@ export const Header: React.FC = () => {
             {/* Drawer Top */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <img
-                src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png"
+                src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png', 360)}
                 alt="Coast Road Capital"
                 width={170}
                 height={42}

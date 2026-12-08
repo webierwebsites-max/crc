@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FileText, PhoneCall, ShieldCheck, TrendingUp } from 'lucide-react';
 import { IconRulerMeasure, IconScale, IconCertificate, IconTruck } from '@tabler/icons-react';
 import { useCms } from '../context/CmsContext';
+import { optimizeImageUrl } from '../utils/imageUtils';
 
 export const About: React.FC = () => {
   const { cms } = useCms();
@@ -21,7 +22,7 @@ export const About: React.FC = () => {
       >
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
           <img
-            src={cms.about?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg'}
+            src={optimizeImageUrl(cms.about?.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg', 1600)}
             alt=""
             aria-hidden="true"
             fetchPriority="high"

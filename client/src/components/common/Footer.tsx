@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, Phone, MapPin, ArrowRight } from 'lucide-react';
 import { EQUIPMENT_CATEGORIES } from '../../data/equipmentData';
 import { useCms } from '../../context/CmsContext';
+import { optimizeImageUrl } from '../../utils/imageUtils';
 
 export const Footer: React.FC = () => {
   const { cms } = useCms();
@@ -24,7 +25,7 @@ export const Footer: React.FC = () => {
           <div className="footer-brand-col">
             <Link to="/" style={{ display: 'inline-block', marginBottom: '0.85rem' }}>
               <img
-                src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png"
+                src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png', 400)}
                 alt="Coast Road Capital"
                 className="footer-logo"
                 width={200}
