@@ -4,6 +4,46 @@ import { Menu, X, PhoneCall, Phone, Mail, ChevronRight, ChevronDown, FileText, S
 import { useCms } from '../../context/CmsContext';
 import { optimizeImageUrl } from '../../utils/imageUtils';
 
+const prefetchedRoutes = new Set<string>();
+function prefetchRoute(path: string) {
+  if (prefetchedRoutes.has(path)) return;
+  prefetchedRoutes.add(path);
+  switch (path) {
+    case '/railcar-leasing':
+      import('../../pages/RailcarLeasing');
+      break;
+    case '/cost-estimator':
+      import('../../pages/CostEstimator');
+      break;
+    case '/site-selection':
+      import('../../pages/SiteSelection');
+      break;
+    case '/railcar-viewer':
+      import('../../pages/RailcarViewer');
+      break;
+    case '/railroad-partnerships':
+      import('../../pages/RailroadPartnerships');
+      break;
+    case '/about':
+      import('../../pages/About');
+      break;
+    case '/company-values':
+      import('../../pages/CompanyValues');
+      break;
+    case '/faq':
+      import('../../pages/FAQ');
+      break;
+    case '/quote':
+      import('../../pages/Quote');
+      break;
+    case '/contact':
+      import('../../pages/Contact');
+      break;
+    default:
+      break;
+  }
+}
+
 export const Header: React.FC = () => {
   const { cms } = useCms();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -188,6 +228,9 @@ export const Header: React.FC = () => {
                 key={item.path}
                 to={item.path}
                 end={item.path === '/'}
+                onMouseEnter={() => prefetchRoute(item.path)}
+                onFocus={() => prefetchRoute(item.path)}
+                onTouchStart={() => prefetchRoute(item.path)}
                 style={({ isActive }) => ({
                   fontFamily: 'var(--font-heading)',
                   fontSize: '0.94rem',
@@ -256,6 +299,9 @@ export const Header: React.FC = () => {
                       key={sub.path}
                       to={sub.path}
                       onClick={() => setAboutDropdownOpen(false)}
+                      onMouseEnter={() => prefetchRoute(sub.path)}
+                      onFocus={() => prefetchRoute(sub.path)}
+                      onTouchStart={() => prefetchRoute(sub.path)}
                       className={`nav-dropdown-item ${isSubActive ? 'nav-dropdown-item-active' : ''}`}
                     >
                       <div className="nav-dropdown-item-title">{sub.label}</div>

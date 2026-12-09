@@ -231,7 +231,7 @@ export const RailroadPartnerships: React.FC = () => {
                 }}
               >
                 <img
-                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg"
+                  src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg', 900)}
                   alt="Industrial switching operations connecting mainline freight"
                   width={600}
                   height={380}

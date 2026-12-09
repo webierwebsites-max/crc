@@ -529,7 +529,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg"
+                  src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922738/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc09750_1_.jpg', 700)}
                   alt="Industrial siding turnout switching"
                   width={400}
                   height={210}
@@ -555,7 +555,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922734/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16424.jpg"
+                  src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922734/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16424.jpg', 700)}
                   alt="Rail delivery to industrial processing facility"
                   width={400}
                   height={210}
@@ -581,7 +581,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg"
+                  src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922736/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_dsc06309__1_.jpg', 700)}
                   alt="Mainline freight rail delivery"
                   width={400}
                   height={210}
@@ -607,7 +607,7 @@ export const RailcarLeasing: React.FC = () => {
             <div style={{ borderRadius: '12px', overflow: 'hidden', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px -4px rgba(15,23,42,0.06)' }}>
               <div style={{ height: '210px', overflow: 'hidden' }}>
                 <img
-                  src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922725/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16410.jpg"
+                  src={optimizeImageUrl('https://res.cloudinary.com/xnncprxi/image/upload/v1794922725/coastroadcapital/crc_trains_serving_industries-additional_railcar_images_16410.jpg', 700)}
                   alt="Track siding inspection and maintenance"
                   width={400}
                   height={210}

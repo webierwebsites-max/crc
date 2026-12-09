@@ -14,3 +14,9 @@ export function optimizeImageUrl(url?: string, maxWidth = 1000): string {
   return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${maxWidth},c_limit/`);
 }
 
+export function getCloudinarySrcSet(url?: string, widths: number[] = [640, 1024, 1600]): string | undefined {
+  if (!url || !url.includes('res.cloudinary.com/') || !url.includes('/image/upload/')) {
+    return undefined;
+  }
+  return widths.map((w) => `${optimizeImageUrl(url, w)} ${w}w`).join(', ');
+}

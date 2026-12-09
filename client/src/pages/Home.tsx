@@ -33,7 +33,7 @@ import { EQUIPMENT_CATEGORIES } from '../data/equipmentData';
 import { submitInquiry } from '../services/api';
 import type { InquiryResponse, InquiryPayload } from '../types';
 import { useCms } from '../context/CmsContext';
-import { optimizeImageUrl } from '../utils/imageUtils';
+import { optimizeImageUrl, getCloudinarySrcSet } from '../utils/imageUtils';
 
 // Interactive Sample Estimates for Homepage Benchmark Card
 const HOME_SAMPLE_ESTIMATES = {
@@ -449,11 +449,14 @@ export const Home: React.FC = () => {
         {/* Background Image Container with overflow hidden to clip scaled image */}
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1, pointerEvents: 'none' }}>
           <img
-            src={optimizeImageUrl(cms.home?.hero?.bgImage || cms.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg', 1600)}
+            src={optimizeImageUrl(cms.home?.hero?.bgImage || cms.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg', 1280)}
+            srcSet={getCloudinarySrcSet(cms.home?.hero?.bgImage || cms.hero?.bgImage || 'https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg', [640, 1024, 1600])}
+            sizes="100vw"
             alt=""
             aria-hidden="true"
             fetchPriority="high"
-            decoding="async"
+            loading="eager"
+            decoding="sync"
             style={{
               position: 'absolute',
               inset: 0,
@@ -1676,9 +1679,9 @@ export const Home: React.FC = () => {
 
         /* Lead Card Styling */
         .hero-lead-card {
-          background-color: rgba(14, 16, 20, 0.92);
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
+          background-color: rgba(14, 16, 20, 0.95);
+          backdrop-filter: blur(6px);
+          -webkit-backdrop-filter: blur(6px);
           border: 1px solid rgba(255, 255, 255, 0.12);
           border-top: 3px solid #AA2E1F;
           border-radius: 12px;
@@ -1909,8 +1912,8 @@ export const Home: React.FC = () => {
           overflow-y: auto;
           overflow-x: hidden;
           padding: 0.3rem;
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
+          backdrop-filter: blur(6px);
+          -webkit-backdrop-filter: blur(6px);
           animation: heroDropdownFade 140ms ease-out;
         }
 

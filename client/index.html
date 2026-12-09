@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0A0A09" />
+    <!-- Hide non-JS crawler text immediately for JS browsers so no raw reading-mode flash occurs -->
+    <script>document.documentElement.classList.add('crc-js');</script>
+    <style>
+      html.crc-js #crc-crawler-fallback { display: none !important; }
+      html:not(.crc-js) #crc-boot-shell { display: none !important; }
+      body { margin: 0; }
+      #crc-boot-shell { min-height: 100vh; width: 100%; background: #0A0A09; display: flex; flex-direction: column; }
+      .crc-boot-header { height: 84px; width: 100%; background: #FFFFFF; border-bottom: 1px solid #E2E8F0; display: flex; align-items: center; }
+      .crc-boot-inner { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+      .crc-boot-logo { height: 40px; width: auto; display: block; }
+      .crc-boot-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 25% 20%, rgba(170,46,31,0.18), transparent 55%), #0A0A09; padding: 24px; }
+      .crc-boot-bar { width: 148px; height: 3px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+      .crc-boot-fill { width: 45%; height: 100%; background: #AA2E1F; border-radius: 999px; animation: crcBootSlide 1.05s ease-in-out infinite; }
+      @keyframes crcBootSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+    </style>
     <title>Coast Road Capital | Freight Railcar Leasing, Fleet Sourcing &amp; Rail Site Selection (USA)</title>
     <meta
       name="description"
@@ -39,13 +54,15 @@
       property="og:description"
       content="Industrial freight railcar leasing, private equipment sourcing, and site selection across North America. Boxcars, Covered Hoppers, Gondolas, Flatcars, and Tank Cars."
     />
-    <meta property="og:image" content="https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg" />
+    <meta property="og:image" content="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1200,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg" />
+    <meta property="og:image:secure_url" content="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1200,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Coast Road Capital Railcar Fleet and Railroad Yard Operations" />
 
     <!-- Twitter / X Card Social Sharing Tags -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:domain" content="crcrailsolutions.com" />
     <meta name="twitter:site" content="@coastroadcap" />
     <meta name="twitter:creator" content="@coastroadcap" />
     <meta name="twitter:title" content="Coast Road Capital | Railcar Leasing &amp; Equipment Solutions" />
@@ -53,14 +70,21 @@
       name="twitter:description"
       content="Specialized railcar leasing, freight equipment sourcing, and industrial logistics solutions for North American shippers."
     />
-    <meta name="twitter:image" content="https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg" />
+    <meta name="twitter:image" content="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1200,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg" />
     <meta name="twitter:image:alt" content="Coast Road Capital Railcar Fleet" />
 
-    <!-- Preconnect CDN + Preload exact LCP hero & header logo -->
+    <!-- Preconnect CDN + Responsive LCP Hero & Logo Preload -->
     <link rel="dns-prefetch" href="https://res.cloudinary.com" />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="preload" as="image" href="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_520,c_limit/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png" fetchpriority="high" />
-    <link rel="preload" as="image" href="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1600,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg" fetchpriority="high" />
+    <link
+      rel="preload"
+      as="image"
+      href="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1280,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg"
+      imagesrcset="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_640,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg 640w, https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1024,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg 1024w, https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1600,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg 1600w"
+      imagesizes="100vw"
+      fetchpriority="high"
+    />
 
     <!-- Google Fonts: Plus Jakarta Sans, Barlow Condensed (SCL), IBM Plex Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -189,9 +213,26 @@
     </script>
   </head>
   <body>
-    <!-- Fallback Semantic HTML for Non-JS Web Crawlers and AI Indexers -->
     <div id="root">
-      <div style="padding: 2rem; max-width: 900px; margin: 0 auto; font-family: sans-serif; color: #1e293b;">
+      <!-- Branded instant pre-hydration shell shown only to JS browsers while bundle initializes -->
+      <div id="crc-boot-shell" aria-hidden="true">
+        <div class="crc-boot-header">
+          <div class="crc-boot-inner">
+            <img
+              src="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_520,c_limit/v1794922677/coastroadcapital/crc_branding_crc-logo-color.png"
+              alt=""
+              class="crc-boot-logo"
+              decoding="sync"
+            />
+          </div>
+        </div>
+        <div class="crc-boot-stage">
+          <div class="crc-boot-bar"><div class="crc-boot-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Fallback Semantic HTML for Non-JS Web Crawlers and AI Indexers -->
+      <div id="crc-crawler-fallback" style="padding: 2rem; max-width: 900px; margin: 0 auto; font-family: sans-serif; color: #1e293b;">
         <header>
           <h1>Coast Road Capital — Railcar Leasing &amp; Equipment Solutions</h1>
           <p>Connecting Shippers to Practical Rail Transportation Solutions Across North America.</p>

@@ -2330,23 +2330,21 @@ export const RailcarViewer: React.FC = () => {
         }}
       >
         <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-          <picture>
-            <source srcSet="https://res.cloudinary.com/xnncprxi/image/upload/v1794922699/coastroadcapital/crc_hero_dsc_0004.webp" type="image/webp" />
-            <img
-              src="https://res.cloudinary.com/xnncprxi/image/upload/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg"
-              alt=""
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                objectPosition: 'center 38%',
-                opacity: 0.28,
-              }}
-            />
-          </picture>
+          <img
+            src="https://res.cloudinary.com/xnncprxi/image/upload/f_auto,q_auto,w_1280,c_limit/v1794922698/coastroadcapital/crc_hero_dsc_0004.jpg"
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center 38%',
+              opacity: 0.28,
+            }}
+          />
         </div>
         <div
           style={{
